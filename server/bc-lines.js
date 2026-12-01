@@ -53,9 +53,12 @@ const SAY = {
   crewJoin: ["Psst. Some of you are skint. Sid's got work for you. Check your phones. Quietly.", "Times are hard, eh? Sid is hiring. If you're short of cash, look at your phone. Say nothing."],
   caught: ['{name}! You muppet. Nobody bid over you. That is a {fine} dirham fine, and the locker comes back to Sid.', 'Oh, {name}. The hammer fell on your fake bid. {fine} dirhams. Sid is very disappointed.'],
   loan: ["{name} has borrowed {amount} dirhams from Sid. Pays back {owe}. Sid always collects.", 'A loan for {name}. {amount} now, {owe} at the end. Lovely doing business.'],
-  repoIntro: ["Before anyone counts their money. Sid's loans. Pay up.", 'One last thing. Sid lent some of you money. Time to settle.'],
+  repoIntro: ["Before anyone counts their money. You borrowed from Sid. Now you pay Sid. Plus fifty percent.", 'One last thing. Sid lent some of you money. Time to settle. With interest.'],
   repoPaid: ['Paid in full. Pleasure doing business.', 'Every dirham back. Sid likes you. For now.'],
-  repoTaken: ["{names} can't pay. Boys, take everything.", "Not enough, {names}? Sid's associates will take the lot."],
+  repoTaken: ["{names}, you can't cover it. You finish in the red. Sid will be in touch.", "Not enough, {names}? That's a minus on the board. Sid never forgets."],
+  // Sid's credit: bid past your cash and Sid lends the rest
+  caution: "Listen carefully, because I'm only saying this once. In this auction house, you can bid more money than you have. When you do, I lend you the rest. Automatically. No forms. But at the end of the night, you pay me back everything you borrowed, plus fifty percent. Can't pay? You finish below zero. Tap I understand on your phone.",
+  credit: ['{name} is bidding with my money now. Lovely.', "{name}'s out of cash and into mine. Go on then.", 'Sid is backing {name}. At fifty percent.'],
   brWon: ['{name}, it is yours. {price} dirhams. No refunds. No questions.', 'Sold to {name}. {price}. Pleasure doing business.'],
 };
 
@@ -64,7 +67,7 @@ const TUTORIAL = [
   { key: 'peek', title: 'Peek', line: 'First, the peek. Each of you sees something different on your phone. Keep it to yourself. Or lie about it.' },
   { key: 'bid', title: 'Bid', line: "Then the auction. Tap plus five hundred, plus a thousand, or plus five thousand. Five seconds with no bids, and it's sold!" },
   { key: 'bet', title: 'Boom or bust', line: 'Everyone else bets. Will the winner make money? You pick how much. If you are in the bottom half, you can go all in.' },
-  { key: 'comeback', title: 'Falling behind?', line: "Fall into the bottom half and you get help. Team up with another player to bid together. And a shady man called Sid might invite you to a secret sale." },
+  { key: 'comeback', title: 'Falling behind?', line: "Fall into the bottom half and you get help. Team up with another player to bid together. A shady man called Sid might invite you to a secret sale. And Sid will lend you money. For a price." },
   { key: 'cards', title: 'Power cards', line: "And you each get power cards. Freeze a rival. Steal a locker. Everyone gets one free Lock to block an attack. And watch out: some lockers hide a disaster. Let's go!" },
 ];
 

@@ -44,8 +44,9 @@ async function one() {
         busy = true;
         try {
           const me = S.me;
+          if (S.phase === 'CAUTION' && !me.understood) { await act({ type: 'understand' }); stats.understood = (stats.understood || 0) + 1; }
           if (S.phase === 'PEEK' && !me.ready) { const c = me.hand.find((h) => h.usable); if (c) await act({ type: 'card', k: c.k }); await act({ type: 'ready' }); }
-          if (S.phase === 'AUCTION' && auc && !auc.done && auc.leader !== me.id && auc.price + 1000 < Math.min(25000, me.cash) && Math.random() < 0.35) {
+          if (S.phase === 'AUCTION' && auc && !auc.done && auc.leader !== me.id && auc.price + 1000 < Math.min(45000, me.purse ?? me.cash) && Math.random() < 0.35) {
             const t0 = Date.now(); const r = await act({ type: 'bid', inc: 1000, at: auc.price }); lat.push(Date.now() - t0);
             if (r.ok) accepted++; if (r.stale) stale++;
           }

@@ -178,3 +178,17 @@ html, body { overflow-x: hidden; }
 .debt { color: #F0B35A; }
 #hud .hcards i.dt { filter: drop-shadow(0 0 4px #F0B35A); }
 .bids.crew .bid { height: 3.6rem; } .bids.crew .bid b { font-size: 1.8rem; }
+
+/* Sid's credit */
+.bid.sid { background: repeating-linear-gradient(135deg, #C8332B 0 14px, #A9221B 14px 28px) !important; color: #fff; }
+.bid.sid span { display: grid; text-align: right; opacity: 1; }
+.bid.sid span i { font-style: normal; font-size: .85rem; background: #FFD23F; color: #000; border-radius: 6px; padding: 0 .35rem; margin-top: .15rem; }
+.teambox.sidbox { background: #3A1010; border: 2px solid #C8332B; }
+.debt b { color: #FF8A80; }
+.cautionph { text-align: center; background: #1A1A1A; border: 4px solid #FFD23F; border-radius: 18px; padding: 1rem 1rem 1.2rem; }
+.cautionph .ctape { background: repeating-linear-gradient(135deg, #FFD23F 0 16px, #111 16px 32px); color: #111; font-weight: 900; letter-spacing: .15em; padding: .35rem; border-radius: 8px; text-shadow: 0 0 6px #FFD23F, 0 0 2px #FFD23F; }
+.cautionph h2 { color: #FFD23F; margin: .7rem 0 .4rem; font-size: 1.6rem; line-height: 1.1; }
+.cautionph p { margin: .45rem 0; font-size: 1.05rem; } .cautionph p.small { font-size: .85rem; opacity: .75; }
+.cautionph .btn { margin-top: .8rem; width: 100%; }
+.neg { color: #FF6B5E !important; }
+.redstamp { display: inline-block; color: #FF4B3E; border: 3px solid currentColor; border-radius: 8px; padding: .1rem .6rem; font-weight: 900; letter-spacing: .06em; transform: rotate(-4deg); }

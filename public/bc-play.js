@@ -110,9 +110,10 @@
     const call = a.done ? '' : a.calls === 2 ? '<em class="call c2">Going twice!</em>' : a.calls === 1 ? '<em class="call c1">Going once</em>' : '';
     const btns = (S.rules.inc || [500, 1000, 5000]).map((inc, i) => {
       const to = a.price + inc; const off = a.done || mine || frozenMs > 0 || to > purse;
-      return `<button class="bid b${i}" data-bid="${inc}" ${off ? 'disabled' : ''}><b>+${num(inc)}</b><span>${to > purse ? 'Too much' : `to ${num(to)}`}</span></button>`;
+      const team = m.team; const lend = !team && to > Math.max(0, m.cash) ? to - Math.max(0, m.cash) : 0;
+      return `<button class="bid b${i} ${lend ? 'sid' : ''}" data-bid="${inc}" ${off ? 'disabled' : ''}><b>+${num(inc)}</b><span>${to > purse ? 'Too much' : lend ? `to ${num(to)}<i>Sid lends ${num(lend)}</i>` : `to ${num(to)}`}</span></button>`;
     }).join('');
-    const teamTag = purse !== m.cash ? `<div class="teambox">🤝 Team money: ${aed(purse)}</div>` : '';
+    const teamTag = m.team ? `<div class="teambox">🤝 Team money: ${aed(purse)}</div>` : m.debt ? `<div class="teambox sidbox">🕴️ Cash ${aed(Math.max(0, m.cash))} · You owe Sid ${aed(m.debt)}</div>` : '';
     // Sid's crew: fake bids for players under AED 5,000
     const cr = S.x.crew; let crew = '';
     if (cr) {
@@ -148,7 +149,7 @@
     const l = S.x.loan; if (!l) return '<div id="loanbox"></div>';
     return `<div id="loanbox"><div class="loanbox"><b>Shifty Sid's loan</b><p>Borrow <b>${aed(l.got)}</b> now. Pay back <b>${aed(l.owe)}</b> at the end. Can't pay? Sid takes everything you have.</p><button class="btn loanbtn" data-a="loan">Borrow ${aed(l.got)}</button></div></div>`;
   };
-  const debtLine = () => (me().debt ? `<p class="hint center debt">You owe Shifty Sid ${aed(me().debt)} at the end.</p>` : '');
+  const debtLine = () => (me().debt ? `<p class="hint center debt">🕴️ You owe Shifty Sid <b>${aed(me().debt)}</b> at the end (you borrowed ${aed(me().borrowed)}, plus 50%).</p>` : '');
 
   // ---------------------------------------------------------------- screens
   const R = {
@@ -159,6 +160,12 @@
       const start = m.vip ? `<div id="startbox"><button class="btn primary big" data-a="start" ${n < 2 ? 'disabled' : ''}>Start BID-COIN!</button><p class="hint center">${n < 2 ? 'One more bidder needed. Add a friend or a bot.' : `${n} bidders${bots ? `, ${bots} of them bots` : ''}. Start when everyone is in.`}</p>${botbar}</div>` : `<p class="hint center" id="startbox">${name(S.vipId)} starts the game.</p>`;
       return [`lobby|${n}|${m.vip}|${W.pickKey(S)}`, `<div class="hello" style="--c:${m.color}">${W.bust(m, 'lg')}<h2>You're in, ${esc(m.name)}</h2><p>You start with ${aed(S.rules.start)} and two power cards.</p></div>${W.picker(S, m.id)}
         <div class="howto"><p><b>Peek</b> at the locker on your phone. Everyone sees something different.</p><p><b>Bid</b> with the big buttons. Five seconds of silence and it's sold.</p><p><b>Bet</b> on whether the winner makes money.</p><p>Richest at the end wins.</p></div>${start}`];
+    },
+    CAUTION() {
+      const m = me(); const r = S.rules;
+      const btn = m.understood ? `<p class="hint center">Got it. Waiting for the others (${S.players.filter((p) => p.understood).length} of ${S.players.length}).</p>` : '<button class="btn primary big" data-a="understand">I understand</button>';
+      return [`caution|${m.understood}|${S.players.filter((p) => p.understood).length}`, `<div class="cautionph"><div class="ctape">⚠ CAUTION ⚠</div><h2>You can bid more than you have</h2>
+        <p>Bid past your cash and <b>Shifty Sid lends you the rest</b>, automatically.</p><p>At the end you pay back <b>everything you borrowed, plus ${Math.round((r.sidRate - 1) * 100)}%</b>.</p><p>Can't pay? <b>You finish below zero.</b></p><p class="small">Sid lends up to ${aed(r.sidCap)} per player, in all.</p>${btn}</div>`];
     },
     INTRO() { return ['intro', tv('Eyes on the TV', 'The auctioneer is talking.')]; },
     TUTORIAL() { return [`tut${S.x.slide}`, `${tv(esc(S.x.title || 'How it works'), 'Watch the TV.', '📺')}${me().vip ? '<button class="btn ghost" data-a="skipTutorial">Skip the rules</button>' : ''}`]; },
@@ -225,13 +232,13 @@
       return [`res${lk.n}`, `<div class="tv"><div class="ico">💰</div><h2 class="h">${aed(m.cash)}</h2>${mine}<p class="lead">You're ${ordinal(rank)} of ${S.players.length}.</p></div>${debtLine()}${loanBox()}`];
     },
     FINALE() {
-      if (S.x.step === 'repo') { const b = (S.x.bills || []).find((x) => x.id === me().id); return [`fin-repo${S.x.settled}`, tv('Sid collects', b ? (S.x.settled ? (b.short ? `You could only pay ${aed(b.paid)}. Sid took everything.` : `You paid Sid back ${aed(b.owe)}.`) : `You owe Sid ${aed(b.owe)}.`) : 'Watch the TV.', '🕴️')]; }
+      if (S.x.step === 'repo') { const b = (S.x.bills || []).find((x) => x.id === me().id); return [`fin-repo${S.x.settled}`, tv('Sid collects', b ? (S.x.settled ? (b.short ? `You paid Sid ${aed(b.owe)}. You finish on ${aed(b.after)}. In debt to Sid.` : `You paid Sid back ${aed(b.owe)}. You finish on ${aed(b.after)}.`) : `You borrowed ${aed(b.got)}. You owe Sid ${aed(b.owe)}.`) : 'Watch the TV.', '🕴️')]; }
       return [`fin${S.x.step}${S.x.box?.name || ''}`, tv('The sealed boxes', 'Watch the TV.', '🔒')];
     },
     END() {
       const m = me(); const ranks = S.x.ranks || []; const i = ranks.findIndex((p) => p.id === m.id);
       const vip = m.vip ? '<button class="btn primary big" data-a="again">Play again</button><button class="btn big" data-a="menu">Back to the game menu</button>' : `<p class="hint center">${name(S.vipId)} can start another game.</p>`;
-      return ['end', `<div class="tv"><div class="ico">${i === 0 ? '🏆' : '🧾'}</div><h2 class="h">${i === 0 ? 'You win!' : `You came ${ordinal(i + 1)}`}</h2><p class="lead">${aed(ranks[i]?.cash ?? m.cash)}</p></div>${vip}`];
+      return ['end', `<div class="tv"><div class="ico">${i === 0 ? '🏆' : '🧾'}</div><h2 class="h">${i === 0 ? 'You win!' : `You came ${ordinal(i + 1)}`}</h2><p class="lead ${(ranks[i]?.cash ?? m.cash) < 0 ? 'neg' : ''}">${aed(ranks[i]?.cash ?? m.cash)}</p>${(ranks[i]?.cash ?? m.cash) < 0 ? '<p class="redstamp">IN DEBT TO SID</p>' : ''}</div>${vip}`];
     },
   };
   function revealPhone() {
@@ -252,7 +259,7 @@
     const curse = m.cursed.length ? `<h3>Cursed things</h3><p class="hint">These cost you money at the end, unless you pass them on.</p>${m.cursed.map((c) => `<p class="row">🧿 ${esc(c.name)}<b>${aed(c.value)}</b></p>`).join('')}` : '';
     const sealed = m.sealed.length ? `<h3>Sealed boxes</h3><p class="hint">Opened at the very end.</p>${m.sealed.map((s) => `<p class="row">🔒 ${esc(s.name)}</p>`).join('')}` : '';
     const lock = `<h3>Locks</h3><p class="hint">${m.locks ? `You have ${m.locks === 1 ? 'one Lock' : `${m.locks} Locks`}${m.freeLock ? ' (one is your free Lock)' : ''}. When someone plays Steal, Tax, Swap, Curse or Freeze on you, you get five seconds to block it.` : 'No Locks left. Win a locker or a bet for a chance at a Lock card.'}</p>`;
-    const crew = `<h3>Shifty Sid</h3><p class="hint">Drop under ${aed(S.rules.crewLine || 5000)} and Sid recruits you. In auctions you can place fake bids, and once a game you can borrow from him.${m.debt ? ` You owe him <b>${aed(m.debt)}</b> at the end.` : ''}</p>`;
+    const crew = `<h3>Shifty Sid</h3><p class="hint">Drop under ${aed(S.rules.crewLine || 5000)} and Sid recruits you. In auctions you can place fake bids for him.</p><p class="hint">Bid past your cash and Sid lends the rest (up to ${aed(S.rules.sidCap || 150000)}). You pay back the loan plus 50% at the end.${m.debt ? ` You owe him <b>${aed(m.debt)}</b>.` : ''}</p>`;
     return `<div class="sheet"><button class="btn ghost sm close" data-a="closeDrawer">Close</button><h3>Your power cards (${m.hand.length} of ${S.rules.hand})</h3>${cards}${lock}${curse}${sealed}${crew}</div>`;
   }
 
@@ -304,6 +311,7 @@
     if (a === 'again') send('again');
     if (a === 'menu') send('menu');
     if (a === 'skipTutorial') send('skipTutorial');
+    if (a === 'understand') { buzz([20, 40, 20]); send('understand'); }
     if (a === 'addBot') send('addBot');
     if (a === 'removeBots') send('removeBots');
     if (a === 'ready') { b.disabled = true; send('ready'); }

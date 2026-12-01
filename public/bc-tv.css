@@ -325,3 +325,22 @@ body { overflow: hidden; background: var(--asphalt); }
 #splash.mini .sp.wide img { width: 9rem; }
 #splash .pcard.shill .full { object-fit: cover; }
 .bill .short { color: #C62828; font-weight: 700; } .bill .paidup { color: #1E7B45; font-weight: 700; }
+
+/* Sid's credit */
+.caution .cautionbox { width: min(60rem, 92%); background: #141414; border: .35rem solid #FFD23F; border-radius: 1.4rem; padding: 0 0 1rem; box-shadow: 0 1rem 3rem rgba(0,0,0,.6); position: relative; overflow: hidden; text-align: left; }
+.caution { justify-content: flex-start !important; padding-top: 5.5rem; }
+.caution .ctape { font-size: 1rem !important; background: repeating-linear-gradient(135deg, #FFD23F 0 2rem, #111 2rem 4rem); color: #111; font-weight: 900; font-size: 1.3rem; letter-spacing: .3em; padding: .5rem 1rem; text-align: center; white-space: nowrap; overflow: hidden; }
+.caution .ctape:last-child { margin-top: .8rem; }
+.caution h1 { color: #FFD23F; font-size: 2.5rem; margin: .9rem 2rem .5rem; line-height: 1.05; }
+.caution ol { margin: 0 2rem; padding-left: 1.6rem; color: #fff; font-size: 1.3rem; line-height: 1.35; }
+.caution ol b { color: #FFD23F; }
+.caution .sidpic { position: absolute; right: 1.5rem; top: 3.4rem; width: 8.5rem; border-radius: 1rem; border: .25rem solid #FFD23F; }
+.caution .ack { color: #fff; margin: 1rem 2rem 0; font-size: 1.3rem; opacity: .9; }
+.paddle .owes { display: block; color: #FF6B5E; font-weight: 800; font-size: .8em; }
+.paddle .cash.neg, .end .neg { color: #FF6B5E; }
+.redstamp { display: inline-block; font-style: normal; color: #FF4B3E; border: .2rem solid currentColor; border-radius: .5rem; padding: .1rem .6rem; font-weight: 900; letter-spacing: .06em; transform: rotate(-5deg); background: rgba(0,0,0,.4); margin-top: .3rem; }
+.redstamp.sm { font-size: .8em; }
+.caution .sidpic ~ h1, .caution .sidpic ~ ol { margin-right: 11rem; }
+
+.result .bar em small.owes { display: block; white-space: nowrap; font-size: .7rem; color: #ff8a8a; font-weight: 600; letter-spacing: 0; }
+.result .bar em.neg { color: #ff6b6b; }

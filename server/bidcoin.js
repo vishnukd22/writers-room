@@ -49,7 +49,10 @@ const SYN_MAX = (n) => (n >= 7 ? 3 : 2);
 // Outbid by a real bidder: Sid pays a 1,000 commission. Hammer falls on it: caught, fined 2,000, nobody gets the locker.
 const CREW_LINE = 5000; const SHILLS = 2; const COMMISSION = 1000; const CAUGHT_FINE = 2000;
 // Sid's loan: once a game, for anyone under AED 5,000. Half the table's average cash, paid back with 60% on top at the end.
-const LOAN_RATE = 1.6; const LOAN_MIN = 10000; const LOAN_MAX = 60000;
+const LOAN_RATE = 1.6; const LOAN_MIN = 10000; const LOAN_MAX = 60000; // the old once-a-game loan, now switched off
+// Sid's credit: bid past your cash and Sid lends the rest, automatically, up to SID_CAP in all.
+// At the end you pay back what you borrowed plus 50%, and your final cash can go below zero.
+const SID_CAP = 150000; const SID_RATE = 1.5;
 
 const CARDS = {
   xray: { name: 'X-Ray Specs', when: 'peek', text: 'See three more things in this locker.' },
@@ -104,7 +107,7 @@ class BidCoin {
     // record the voice lines in the order they're needed: the welcome and the rules first, then the auction calls
     [L.SAY.welcome, ...L.TUTORIAL.map((t) => t.line), L.SAY.once, L.SAY.twice, L.SAY.sold].forEach((t) => this.prefetch(t, true));
     // Shifty Sid's lines are recorded in Sid's voice, everything else in the auctioneer's
-    const SID = new Set(['brIntro', 'brInvite', 'brNoBids', 'brWon', 'crewJoin', 'caught', 'loan', 'repoIntro', 'repoPaid', 'repoTaken']);
+    const SID = new Set(['brIntro', 'brInvite', 'brNoBids', 'brWon', 'crewJoin', 'caught', 'loan', 'repoIntro', 'repoPaid', 'repoTaken', 'caution', 'credit']);
     for (const [k, t] of Object.entries(L.SAY)) for (const x of [].concat(t)) if (!x.includes('{')) this.prefetch(x, false, SID.has(k) ? 'sid' : null);
   }
   reset() { this.br = null; this.lowSet = null; this.crewTold = false; Object.assign(this, { lockers: [], li: -1, lk: null, auc: null, log: [], legends: [], atk: [] }); }
@@ -188,7 +191,7 @@ class BidCoin {
     const free = this.busts.filter((b) => !this.players.some((x) => x.bust === b));
     return { id: uid(), token: uid(), name, color: COLORS.find((c) => !used.has(c)) || pick(COLORS), connected: true, bot, bust: free.length ? pick(free) : pick(this.busts), notes: [], noteSeq: 0, ...this.fresh() };
   }
-  fresh() { return { cash: START_CASH, loan: null, crewed: false, commission: 0, caughtN: 0, freeLock: true, hand: [], shelf: [], cursed: [], sealed: [], peek: [], tip: null, bids: 0, played: 0, wins: 0, ready: false, est: 0, nextBot: 0 }; }
+  fresh() { return { cash: START_CASH, loan: null, debt: 0, sidSaid: false, understood: false, settled: false, crewed: false, commission: 0, caughtN: 0, freeLock: true, hand: [], shelf: [], cursed: [], sealed: [], peek: [], tip: null, bids: 0, played: 0, wins: 0, ready: false, est: 0, nextBot: 0 }; }
   // bots: from the TV in test mode, or from the first player's phone in any game (to make up the numbers)
   addBot(fromVip = false) {
     if ((!this.test && !fromVip) || this.phase !== 'LOBBY' || this.players.length >= MAX) return { error: 'No room for more bots' };
@@ -349,6 +352,17 @@ class BidCoin {
     for (const it of lk.items) { it.say = this.sayLineFor(it); if (it.say) this.prefetch(it.say); }
   }
 
+  // ------------------------------------------------------------ CAUTION: Sid's credit, explained before anyone bids
+  async caution(g) {
+    for (const p of this.players) p.understood = !!p.bot || !p.connected;
+    this.setPhase('CAUTION', {}); this.sfx('bc-loan');
+    await this.say(g, L.SAY.caution, { who: 'sid' });
+    // everyone taps "I understand" on their phone (or 25 seconds pass)
+    this.setPhase('CAUTION', { step: 'confirm' }, 25);
+    await this.wait(ms(25), () => this.players.every((p) => p.understood || !p.connected)); this.guard(g);
+  }
+  understand(me) { if (this.phase !== 'CAUTION') return {}; me.understood = true; this.sync(); this.check(); return {}; }
+
   // ------------------------------------------------------------ the game
   async run(g) {
     this.skipTut = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('bc-door');
@@ -358,6 +372,7 @@ class BidCoin {
       for (let i = 0; i < L.TUTORIAL.length && !this.skipTut; i++) { this.setPhase('TUTORIAL', { step: i }); this.sfx('whoosh'); await this.say(g, L.TUTORIAL[i].line); }
       this.taught = true;
     } else { this.setPhase('INTRO', { step: 'how' }); await this.say(g, L.SAY.how); }
+    await this.caution(g);
     const n = this.lockers.length; const brAfter = new Set(n >= 5 ? [Math.round(n * 0.375), Math.round(n * 0.75)] : n >= 3 ? [Math.round(n / 2)] : []);
     for (let i = 0; i < n; i++) {
       this.li = i; this.prefetchLocker(this.lockers[i + 1]); await this.locker(g, this.lockers[i]);
@@ -386,12 +401,12 @@ class BidCoin {
     }, 5000);
   }
 
-  standings() { return [...this.players].sort((a, b) => b.cash - a.cash); }
+  standings() { return [...this.players].sort((a, b) => this.net(b) - this.net(a)); } // what you'd have after paying Sid back
   // the bottom half by cash: they get the Back Room, syndicates and unlimited side bets
   lowerHalf() {
     if (this.players.length < 2) return new Set();
     const k = Math.max(1, Math.floor(this.players.length / 2));
-    return new Set([...this.players].sort((a, b) => a.cash - b.cash).slice(0, k).map((p) => p.id));
+    return new Set([...this.players].sort((a, b) => this.net(a) - this.net(b)).slice(0, k).map((p) => p.id));
   }
   betLimit(p, low = this.lowerHalf()) { return low.has(p.id) ? Math.max(0, p.cash) : Math.min(BET_TOP_MAX, Math.floor(Math.max(0, p.cash) * BET_TOP_PCT / 500) * 500); }
   betOptions(p) {
@@ -400,7 +415,18 @@ class BidCoin {
     return { amts, all: low && lim >= 1000 && !amts.includes(lim) ? lim : 0, max: lim, low };
   }
   synOf(pid, lk = this.lk) { return lk?.synds?.find((s) => s.members.includes(pid)) || null; }
-  purse(p) { const s = this.synOf(p.id); return s && s.purse != null ? s.purse : p.cash; }
+  purse(p) { const s = this.synOf(p.id); return s && s.purse != null ? s.purse : Math.max(0, p.cash) + this.creditLeft(p); }
+  // Sid's credit
+  creditLeft(p) { return Math.max(0, SID_CAP - (p.debt || 0)); }
+  owe(p) { return p.settled ? 0 : Math.round(((p.debt || 0) * SID_RATE) / 500) * 500; }
+  net(p) { return p.cash - this.owe(p); }
+  // pay for something: from cash first, then Sid quietly lends the rest
+  spend(p, amt) {
+    if (amt <= Math.max(0, p.cash)) { p.cash -= amt; return 0; }
+    const lent = amt - Math.max(0, p.cash); p.cash = Math.min(p.cash, 0); p.debt = (p.debt || 0) + lent;
+    this.note(p, `Sid lent you AED ${money(lent)}. You owe him AED ${money(this.owe(p))} at the end.`, 'bad');
+    return lent;
+  }
 
   async locker(g, lk) {
     this.lk = lk; this.auc = null; this.splash = null;
@@ -429,7 +455,7 @@ class BidCoin {
         // each partner pays their share of the price; the last one covers the rounding
         lk.syn = sy; let left = lk.price;
         sy.members.forEach((id, i) => { const p = this.P(id); const part = i === sy.members.length - 1 ? left : Math.min(p.cash, roundTo(lk.price * sy.shares[id])); p.cash -= part; left -= part; p.wins++; sy.paid = { ...(sy.paid || {}), [id]: part }; });
-      } else { const o = this.P(lk.owner); o.cash -= lk.price; o.wins++; }
+      } else { const o = this.P(lk.owner); this.spend(o, lk.price); o.wins++; }
     }
     else if (a.leader === 'phantom') {
       lk.phantom = true; lk.price = a.price;
@@ -558,7 +584,8 @@ class BidCoin {
     const seen = Number.isFinite(Number(at)) ? Math.min(Number(at), a.price) : a.price;
     const price = seen + inc;
     if (price <= a.price) return { stale: true, error: `${a.leader === 'phantom' ? 'A mystery bidder' : this.nameOf(a.leader)} got there first`, auc: this.aucPub() };
-    if (price > this.purse(me)) return { error: sy ? `Your team only has AED ${money(this.purse(me))}` : `You only have AED ${money(me.cash)}` };
+    if (price > this.purse(me)) return { error: sy ? `Your team only has AED ${money(this.purse(me))}` : `Sid won't lend you more than AED ${money(SID_CAP)} in all` };
+    if (!sy && price > Math.max(0, me.cash) && !me.sidSaid) { me.sidSaid = true; this.sayOver(this.runId, fill(pick(L.SAY.credit), { name: me.name }), { who: 'sid' }); }
     // a real bid over one of Sid's fake bids: the shill gets paid
     if (a.leader === 'phantom' && a.mystery?.shill && a.mystery.by !== me.id) {
       const sh = this.P(a.mystery.by);
@@ -597,7 +624,7 @@ class BidCoin {
     const avg = this.players.reduce((t, p) => t + Math.max(0, p.cash), 0) / Math.max(1, this.players.length);
     return Math.max(LOAN_MIN, Math.min(LOAN_MAX, Math.round(avg / 2 / 500) * 500));
   }
-  canLoan(me) { return !me.loan && me.cash < CREW_LINE && !['LOBBY', 'INTRO', 'TUTORIAL', 'FINALE', 'END'].includes(this.phase); }
+  canLoan() { return false; } // replaced by Sid's credit
   takeLoan(me) {
     if (me.loan) return { error: 'Sid only lends once' };
     if (!this.canLoan(me)) return { error: me.cash >= CREW_LINE ? 'Sid only lends to players under AED 5,000' : 'Not right now' };
@@ -771,8 +798,8 @@ class BidCoin {
   }
   doSteal(me, lk) {
     const old = this.P(lk.owner); const price = this.stealPrice(lk);
-    if (!old || old === me || lk.stolen || me.cash < price) { this.note(me, 'The steal fizzled.', 'bad'); return; }
-    old.cash += lk.price; me.cash -= price; old.wins--; me.wins++;
+    if (!old || old === me || lk.stolen || this.purse(me) < price) { this.note(me, 'The steal fizzled.', 'bad'); return; }
+    old.cash += lk.price; this.spend(me, price); old.wins--; me.wins++;
     lk.stolen = { from: old.id, by: me.id, was: lk.price }; lk.owner = me.id; lk.price = price; delete lk.bets[me.id];
     this.splashOut('steal', me.id, { target: old.id, price });
     this.note(old, `${me.name} stole your locker! You got your AED ${money(lk.stolen.was)} back.`, 'bad');
@@ -865,7 +892,7 @@ class BidCoin {
       this.br = null; this.players.forEach((p) => { p.bet = null; p.peek = []; }); return;
     }
     const [wid, wb] = bids[0]; const w = this.P(wid);
-    lk.owner = wid; lk.price = wb.amt; w.cash -= wb.amt; w.wins++;
+    lk.owner = wid; lk.price = wb.amt; this.spend(w, wb.amt); w.wins++;
     this.setPhase('BACKROOM', { step: 'won' });
     await this.say(g, fill(pick(L.SAY.brWon), { name: w.name, price: money(wb.amt) }), { who: 'sid' });
     // the reveal: fast, one thing at a time
@@ -884,7 +911,7 @@ class BidCoin {
     if (br.bids[me.id]) return { error: 'Your bid is in' };
     if (amt === 'pass') { br.bids[me.id] = { amt: 0, at: Date.now() }; this.check(); this.sync(); return { ok: true }; }
     const n = Number(amt); if (!BR_BIDS.includes(n)) return { error: 'Pick a bid' };
-    if (n > me.cash) return { error: `You only have AED ${money(me.cash)}` };
+    if (n > this.purse(me)) return { error: `Sid won't lend you more than AED ${money(SID_CAP)} in all` };
     br.bids[me.id] = { amt: n, at: Date.now() }; this.sfx('bc-tick');
     this.check(); this.sync(); return { ok: true };
   }
@@ -986,17 +1013,17 @@ class BidCoin {
       for (const p of cursed) { p.cash += p.cursed.reduce((s, c) => s + c.value, 0); p.cursed = []; }
       this.sync(); await this.pause(g, 3);
     }
-    // Sid collects his loans. Can't pay? His associates take everything.
-    const debtors = this.players.filter((p) => p.loan && !p.loan.done);
+    // Sid collects: what you borrowed plus 50%. Your cash can go below zero.
+    const debtors = this.players.filter((p) => (p.debt || 0) > 0 && !p.settled);
     if (debtors.length) {
-      const bills = debtors.map((p) => ({ id: p.id, owe: p.loan.owe, got: p.loan.got, paid: Math.min(p.loan.owe, Math.max(0, p.cash)), short: p.cash < p.loan.owe }));
-      const short = bills.filter((b) => b.short);
+      const bills = debtors.map((p) => ({ id: p.id, got: p.debt, owe: this.owe(p), before: p.cash, after: p.cash - this.owe(p), short: p.cash - this.owe(p) < 0 }));
+      const short = bills.filter((x) => x.short);
       this.setPhase('FINALE', { step: 'repo', bills, repo: short.length > 0 }); this.sfx(short.length ? 'bc-repo' : 'bc-loan');
       await this.say(g, pick(L.SAY.repoIntro), { who: 'sid' });
-      for (const b of bills) { const p = this.P(b.id); p.cash -= b.paid; p.loan.done = true; }
+      for (const x of bills) { const p = this.P(x.id); p.cash -= x.owe; p.settled = true; }
       this.d.settled = true; this.sync();
-      await this.say(g, short.length ? fill(pick(L.SAY.repoTaken), { names: short.map((b) => this.nameOf(b.id)).join(' and ') }) : pick(L.SAY.repoPaid), { who: 'sid' });
-      await this.pause(g, 1.5);
+      await this.say(g, short.length ? fill(pick(L.SAY.repoTaken), { names: short.map((x) => this.nameOf(x.id)).join(' and ') }) : pick(L.SAY.repoPaid), { who: 'sid' });
+      await this.pause(g, 2);
     }
     const r = this.ranking();
     this.setPhase('END', { step: 'ranks', ...r }); this.sfx('fanfare');
@@ -1026,6 +1053,7 @@ class BidCoin {
       case 'bid': return this.bid(me, a.inc, a.at);
       case 'shill': return this.shill(me);
       case 'loan': return this.takeLoan(me);
+      case 'understand': return this.understand(me);
       case 'start': return this.start(pid);
       case 'bust': if (this.phase !== 'LOBBY') return {}; return this.setBust(pid, a.n);
       case 'again': this.playAgain(pid); return {};
@@ -1066,7 +1094,7 @@ class BidCoin {
     for (const b of this.players.filter((p) => p.bot)) {
       if (now < b.nextBot || a.leader === b.id || (a.frozen[b.id] || 0) > now) continue;
       b.nextBot = now + ms((0.5 + Math.random() * 2.2) * BOT_PACE);
-      const cap = Math.min(b.est * (this.synOf(b.id) ? 1.25 : 1), this.purse(b));
+      const sy0 = this.synOf(b.id); const cap = Math.min(b.est * (sy0 ? 1.25 : 1), sy0 ? this.purse(b) : Math.max(0, b.cash) + Math.max(0, 25000 - (b.debt || 0))); // bots borrow a little from Sid, never a lot
       const sy = this.synOf(b.id); if (sy && sy.members.includes(a.leader)) continue;
       // a few powers, now and then
       if (a.leader && a.leader !== 'phantom' && a.leader !== b.id && b.hand.some((c) => c.k === 'freeze') && Math.random() < 0.25) { this.playCard(b, 'freeze', a.leader); continue; }
@@ -1137,9 +1165,9 @@ class BidCoin {
     const ph = this.phase; const d = this.d; const lk = this.lk;
     const v = {
       game: 'bc', phase: ph, step: d.step || null, code: this.code, endsAt: this.endsAt, now: Date.now(), vipId: this.vip()?.id, test: this.test,
-      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, bot: p.bot, cash: p.cash, debt: p.loan && !p.loan.done ? p.loan.owe : 0, cards: p.hand.length, cursed: p.cursed.length, sealed: p.sealed.length, ready: !!p.ready, bet: !!p.bet, passed: !!p.passed })),
+      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, bot: p.bot, cash: p.cash, debt: p.settled ? 0 : this.owe(p), red: p.cash < 0, understood: !!p.understood, cards: p.hand.length, cursed: p.cursed.length, sealed: p.sealed.length, ready: !!p.ready, bet: !!p.bet, passed: !!p.passed })),
       locker: this.lockerPub(), auc: ph === 'AUCTION' || ph === 'BET' ? this.aucPub() : null, splash: this.splash, fx: this.fx, x: {},
-      rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE },
+      rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE, sidCap: SID_CAP, sidRate: SID_RATE },
     };
     const x = v.x;
     if (!me) {
@@ -1155,8 +1183,8 @@ class BidCoin {
         incoming: this.atk.filter((x) => x.target === me.id && !x.done).map((x) => ({ id: x.id, k: x.k, by: this.nameOf(x.by), until: x.until })) };
       if (lk && ph === 'BET') { x.canBet = !this.isOwner(me.id, lk) && !me.bet && me.cash >= BET_AMTS[0] && d.step === 'bet'; x.stealPrice = lk.owner ? this.stealPrice(lk) : 0; x.myTeam = lk.syn?.members.includes(me.id) || false; }
       if (x.canBet || (ph === 'BACKROOM' && d.step === 'bid' && this.br && !this.br.invited.has(me.id) && !me.bet && me.cash >= BET_AMTS[0])) { x.betOpt = this.betOptions(me); if (ph === 'BACKROOM') x.canBet = true; }
-      v.me.purse = this.purse(me);
-      v.me.debt = me.loan && !me.loan.done ? me.loan.owe : 0;
+      v.me.purse = this.purse(me); { const sy = this.synOf(me.id); v.me.team = !!(sy && sy.purse != null); }
+      v.me.debt = me.settled ? 0 : this.owe(me); v.me.borrowed = me.debt || 0; v.me.creditLeft = this.creditLeft(me); v.me.understood = !!me.understood;
       if (this.canLoan(me)) { const got = this.loanAmount(); x.loan = { got, owe: Math.round(got * LOAN_RATE / 500) * 500 }; }
       if (ph === 'AUCTION' && this.auc && this.auc.crew.has(me.id)) x.crew = { left: SHILLS - (this.auc.shills[me.id] || 0), can: this.canShill(me), commission: COMMISSION, fine: CAUGHT_FINE, inc: PHANTOM };
       if (lk && ph === 'PEEK') {

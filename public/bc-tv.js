@@ -107,7 +107,7 @@
       const teamed = lk && ['PEEK', 'AUCTION', 'BET'].includes(S.phase) && (lk.synds || []).some((sy) => sy.members.includes(p.id));
       const frozen = a && a.frozen && a.frozen[p.id] && S.phase === 'AUCTION';
       const status = teamed && S.phase !== 'BET' ? '<em class="st team">🤝 Teamed up</em>' : S.phase === 'PEEK' ? (p.ready ? '<em class="st ok">Seen it</em>' : '<em class="st">Peeking</em>') : S.phase === 'BET' && lk && lk.owner !== p.id ? (p.bet ? '<em class="st ok">Bet placed</em>' : '') : '';
-      return `<div class="paddle ${lead ? 'lead' : ''} ${owner ? 'owner' : ''} ${frozen ? 'frozen' : ''} ${p.connected ? '' : 'off'}" id="pd-${p.id}" style="--c:${p.color}"><div class="num">${i + 1}</div>${W.bust(p, 'md')}<div class="pt"><b>${esc(p.name)}</b><span class="cash">${aed(p.cash)}</span></div><div class="inv">${'<i class="cd"></i>'.repeat(p.cards)}${p.sealed ? `<i class="sl" title="sealed">🔒${p.sealed > 1 ? p.sealed : ''}</i>` : ''}${p.cursed ? `<i class="cu" title="cursed">🧿${p.cursed > 1 ? p.cursed : ''}</i>` : ''}</div>${status}${frozen ? '<em class="ice">Frozen</em>' : ''}</div>`;
+      return `<div class="paddle ${lead ? 'lead' : ''} ${owner ? 'owner' : ''} ${frozen ? 'frozen' : ''} ${p.connected ? '' : 'off'}" id="pd-${p.id}" style="--c:${p.color}"><div class="num">${i + 1}</div>${W.bust(p, 'md')}<div class="pt"><b>${esc(p.name)}</b><span class="cash ${p.cash < 0 ? 'neg' : ''}">${aed(p.cash)}</span>${p.debt ? `<span class="owes">Owes Sid ${aed(p.debt)}</span>` : ''}</div><div class="inv">${'<i class="cd"></i>'.repeat(p.cards)}${p.sealed ? `<i class="sl" title="sealed">🔒${p.sealed > 1 ? p.sealed : ''}</i>` : ''}${p.cursed ? `<i class="cu" title="cursed">🧿${p.cursed > 1 ? p.cursed : ''}</i>` : ''}</div>${status}${frozen ? '<em class="ice">Frozen</em>' : ''}</div>`;
     }).join('')}</div>`;
   }
 
@@ -131,6 +131,13 @@
         <div class="joincard"><img src="${S.qr || ''}" alt="QR code to join"><div><p>Scan, or go to</p><b class="url">${esc(host())}/bc</b><p>and enter</p><b class="big">${esc(S.code)}</b></div></div>
         <div class="joiners" id="joiners">${people || '<p class="hint">Waiting for bidders...</p>'}</div>
         <p class="hint" id="lhint">${n < 2 ? `${n} of 2 needed. Up to 8 can play.` : `${n} bidders. The first to join starts from their phone, and can add bots there too.`}</p>${tools}</div>`;
+    },
+    CAUTION() {
+      const r = S.rules; const done = S.players.filter((p) => p.understood).length;
+      const sid = W.img('bc-sid') || W.img('t-bc-shill');
+      return `<div class="center caution"><div class="cautionbox"><div class="ctape">CAUTION · CAUTION · CAUTION · CAUTION · CAUTION</div>${sid ? `<img class="sidpic" src="${sid}" alt="">` : ''}<h1>You can bid more than you have</h1>
+        <ol><li>Bid past your cash and <b>Shifty Sid lends you the rest</b>. Automatically.</li><li>At the end you pay back <b>everything you borrowed, plus ${Math.round((r.sidRate - 1) * 100)}%</b>.</li><li>Can't pay? <b>You finish below zero.</b></li><li>Sid lends up to ${aed(r.sidCap)} per player, in all.</li></ol>
+        <p class="ack">${S.step === 'confirm' ? `${done} of ${S.players.length} have tapped <b>I understand</b>` : 'Listen to Sid'}</p><div class="ctape">CAUTION · CAUTION · CAUTION · CAUTION · CAUTION</div></div></div>`;
     },
     INTRO() { return `<div class="center"><h1 class="mark huge">BID-COIN!</h1><p class="lede">${aed(S.rules.start)} each. ${S.rules.lockers} lockers. Go.</p></div>`; },
     TUTORIAL() {
@@ -180,11 +187,12 @@
     AFTER() { return revealHtml(true); },
     RESULT() {
       const lk = S.locker; const r = lk.result || {};
-      const ranked = [...S.players].sort((a, b) => b.cash - a.cash);
-      const max = Math.max(1, ...ranked.map((p) => p.cash));
+      const net = (p) => p.cash - (p.debt || 0); // what they really have once Sid is paid
+      const ranked = [...S.players].sort((a, b) => net(b) - net(a));
+      const max = Math.max(1, ...ranked.map((p) => Math.abs(net(p))));
       const head = r.syn ? `<h2 class="say">Team ${teamName(r.syn)} ${r.profit >= 0 ? 'made' : 'lost'} <span class="${r.profit >= 0 ? 'g' : 'rd'}">${aed(Math.abs(r.profit))}</span></h2><p class="lede">${r.syn.map((id) => `${name(id)} ${signed((r.split?.[id]?.got || 0) - (r.split?.[id]?.paid || 0))}`).join('. ')}</p>` : r.owner ? `<h2 class="say">${name(r.owner)} ${r.profit >= 0 ? 'made' : 'lost'} <span class="${r.profit >= 0 ? 'g' : 'rd'}">${aed(Math.abs(r.profit))}</span></h2>` : `<h2 class="say">${r.caught ? `${name(r.caught.id)} got caught. Sid takes it back` : r.phantom ? 'The mystery bidder kept it' : 'Nobody bought it'}</h2>`;
       const fx = (r.commission ? `<p class="lede">Shifty Sid paid his crew ${aed(r.commission)} in commission this round.</p>` : '') + (lk.effects || []).filter((e) => e.k === 'tax' && e.cut).map((e) => `<p class="lede">The Tax Man took ${aed(e.cut)} for ${name(e.by)}.</p>`).join('');
-      const bars = ranked.map((p, i) => `<div class="bar" style="--c:${p.color};--w:${Math.max(4, (p.cash / max) * 100)}%;--i:${i}">${W.bust(p, 'sm')}<b>${esc(p.name)}</b><span><i></i></span><em>${aed(p.cash)}</em></div>`).join('');
+      const bars = ranked.map((p, i) => `<div class="bar${net(p) < 0 ? ' minus' : ''}" style="--c:${net(p) < 0 ? '#e5484d' : p.color};--w:${Math.max(4, (Math.abs(net(p)) / max) * 100)}%;--i:${i}">${W.bust(p, 'sm')}<b>${esc(p.name)}</b><span><i></i></span><em class="${net(p) < 0 ? 'neg' : ''}">${aed(net(p))}${p.debt ? `<small class="owes">after paying Sid ${aed(p.debt)}</small>` : ''}</em></div>`).join('');
       return `<div class="center result">${head}${fx}<div class="bars">${bars}</div><p class="hint">${lk.n < lk.total ? `Next: locker ${lk.n + 1}` : 'That was the last one'}</p></div>`;
     },
     FINALE() {
@@ -195,7 +203,7 @@
       }
       if (x.step === 'repo') {
         const art = W.img(x.repo ? 'bc-repo' : 'bc-loan');
-        const bills = (x.bills || []).map((b, i) => `<div class="bill" style="--r:${rot(i)}deg">${W.bust(P_(b.id), 'sm')}<b>${name(b.id)}</b><p>Borrowed<span>${aed(b.got)}</span></p><p class="tot">Owes Sid<span>${aed(b.owe)}</span></p>${x.settled ? `<p class="${b.short ? 'short' : 'paidup'}">${b.short ? `Could only pay ${aed(b.paid)}. Everything taken.` : 'Paid in full'}</p>` : ''}</div>`).join('');
+        const bills = (x.bills || []).map((b, i) => `<div class="bill" style="--r:${rot(i)}deg">${W.bust(P_(b.id), 'sm')}<b>${name(b.id)}</b><p>Borrowed<span>${aed(b.got)}</span></p><p class="tot">Owes Sid (+50%)<span>${aed(b.owe)}</span></p><p>Cash<span>${aed(b.before)}</span></p>${x.settled ? `<p class="${b.short ? 'short' : 'paidup'}">${b.short ? `Final: ${aed(b.after)}. IN DEBT TO SID` : `Paid in full. Final: ${aed(b.after)}`}</p>` : ''}</div>`).join('');
         return `<div class="center finale repo">${art ? `<img class="wideart sm" src="${art}" alt="">` : ''}<h2 class="say">Sid collects</h2><div class="bills">${bills}</div></div>`;
       }
       if (x.step === 'curse') return `<div class="center finale"><h2 class="say">The cursed bills</h2><div class="bills">${(x.bills || []).map((b, i) => `<div class="bill" style="--r:${rot(i)}deg">${W.bust(P_(b.id), 'sm')}<b>${name(b.id)}</b>${b.items.map((c) => `<p>${esc(c.name)}<span>${aed(c.value)}</span></p>`).join('')}<p class="tot">Total<span>${aed(b.total)}</span></p></div>`).join('')}</div></div>`;
@@ -204,8 +212,8 @@
     END() {
       const x = S.x; const ranks = x.ranks || [];
       const pod = ranks.slice(0, 3); const order = [pod[1], pod[0], pod[2]].filter(Boolean);
-      const podium = order.map((p) => { const place = ranks.indexOf(p) + 1; return `<div class="step s${place}" style="--c:${p.color}">${W.bust(p, place === 1 ? 'xl' : 'lg')}<b>${esc(p.name)}</b><span>${aed(p.cash)}</span><div class="block">${place}</div></div>`; }).join('');
-      const rest = ranks.slice(3).map((p, i) => `<li>${i + 4}. ${esc(p.name)} <span>${aed(p.cash)}</span></li>`).join('');
+      const podium = order.map((p) => { const place = ranks.indexOf(p) + 1; return `<div class="step s${place}" style="--c:${p.color}">${W.bust(p, place === 1 ? 'xl' : 'lg')}<b>${esc(p.name)}</b><span class="${p.cash < 0 ? 'neg' : ''}">${aed(p.cash)}</span>${p.cash < 0 ? '<em class="redstamp">IN DEBT TO SID</em>' : ''}<div class="block">${place}</div></div>`; }).join('');
+      const rest = ranks.slice(3).map((p, i) => `<li>${i + 4}. ${esc(p.name)} <span class="${p.cash < 0 ? 'neg' : ''}">${aed(p.cash)}</span>${p.cash < 0 ? ' <em class="redstamp sm">IN DEBT TO SID</em>' : ''}</li>`).join('');
       const awards = (x.awards || []).map((a, i) => `<div class="award" style="--r:${rot(i)}deg"><small>${esc(a.title)}</small><b>${name(a.who)}</b><span>${esc(a.text)}</span></div>`).join('');
       return `<div class="center end"><div class="podium">${podium}</div>${rest ? `<ol class="rest">${rest}</ol>` : ''}<div class="awards">${awards}</div><p class="hint">${esc(P_(S.vipId)?.name || 'The first player')} can play again, or go back to the game menu, from their phone.</p><button class="menubtn" data-tv="menu">Back to the game menu</button></div>`;
     },
