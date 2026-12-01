@@ -308,13 +308,14 @@ class Mansion {
     return seq.map((type) => { const pool = Object.values(ROOMS).filter((r) => r.type === type && !used.has(r.key)); const fresh = pool.filter((r) => !this.recent.includes(r.key)); const r = pick(fresh.length ? fresh : pool); used.add(r.key); return r.key; });
   }
   async run(g) {
-    this.nights++;
+    this.nights++; this.skipIntro = false;
     this.setPhase('INTRO', { step: 'door' }); this.sfx('mn-slam');
     await this.hold(g, 1.5);
     this.setPhase('INTRO', { step: 'welcome' });
-    await this.say(g, M2.welcome);
-    if (this.addedBots) await this.say(g, SAY.welcomeBots);
-    await this.say(g, M2.rules);
+    if (!this.skipIntro) await this.say(g, M2.welcome);
+    // the first player can skip the explanation
+    if (this.addedBots && !this.skipIntro) await this.say(g, SAY.welcomeBots);
+    if (!this.skipIntro) await this.say(g, M2.rules);
     this.sfx('mn-candle-light');
     this.ctx = { todo: shuffle(NIGHT_KEYS), done: [], keys: 0, mercyUsed: false, played: [] };
     for (let i = 0; i < NIGHT_ROOMS; i++) {
@@ -655,6 +656,7 @@ class Mansion {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && this.phase === 'INTRO') { this.skipIntro = true; this.cue = null; this.wake('skip'); } return {};
       case 'addBot': if (this.phase === 'LOBBY' && this.vip()?.id === pid) return this.addBot(true); return {};
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};

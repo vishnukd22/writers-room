@@ -201,7 +201,7 @@
     document.body.classList.toggle('dead', !!S.me.role && !S.me.alive);
     const [key, html] = (R[S.phase] || (() => ['none', tv('Eyes on the TV')]))();
     const extra = S.me.role && !['ROLES', 'END', 'LOBBY'].includes(S.phase) ? `<div class="secret floating">${roleCard(true)}</div>` : '';
-    const full = `${html}${extra}${S.phase === 'INTRO' ? skipBtn() : ''}`;
+    const full = `${html}${extra}`; // the shared Skip the explanation button covers the intro
     if (key !== screenKey) { screenKey = key; main.innerHTML = full; main.__html = full; restoreDrafts(); }
   }
   function restoreDrafts() { main.querySelectorAll('[data-draft]').forEach((el) => { if (drafts[el.dataset.draft] !== undefined) el.value = drafts[el.dataset.draft]; }); }

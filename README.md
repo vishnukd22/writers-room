@@ -178,6 +178,8 @@ The game still works without either key. It uses backup scripts and the browser'
 
 ## Playing
 
+Every game keeps its room code in the bottom-left corner of the TV. If someone's phone drops out, they open the site again, type the code and use the same name, and they're back where they were. While a game's rules are being explained, the first player's phone has a **Skip the explanation** button.
+
 - TV: open `/tv` and click the button (browsers need one click before they play sound).
 - Phones: scan the QR code, or open the site and type the room code. Type your name and pick your portrait.
 - The first person to join starts the game.

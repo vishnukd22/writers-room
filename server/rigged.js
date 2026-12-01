@@ -237,10 +237,11 @@ class Rigged {
   // ------------------------------------------------------------ the show
   async run(g) {
     const house = this.players.some((p) => p.house);
-    this.setPhase('INTRO', {}); this.sfx('applause');
+    this.skipIntro = false; this.setPhase('INTRO', {}); this.sfx('applause');
     await this.say(g, SAY.welcome);
-    if (house) { this.sfx('rg-house'); await this.say(g, SAY.welcomeHouse); }
-    await this.say(g, SAY.rules);
+    // the first player can skip the explanation
+    if (house && !this.skipIntro) { this.sfx('rg-house'); await this.say(g, SAY.welcomeHouse); }
+    if (!this.skipIntro) await this.say(g, SAY.rules);
     await this.dossier(g);
 
     // Round 1: five questions (only the first is easy) and one from the Dossier
@@ -730,6 +731,7 @@ class Rigged {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && this.phase === 'INTRO') { this.skipIntro = true; this.cue = null; this.wake('skip'); } return {};
       case 'addBot': if (this.phase === 'LOBBY' && this.vip()?.id === pid) return this.addBot(true); return {};
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};

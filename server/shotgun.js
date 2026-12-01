@@ -186,10 +186,11 @@ class Shotgun {
 
   // ------------------------------------------------------------ the night
   async run(g) {
-    this.setPhase('INTRO', { step: 'welcome' }); this.sfx('sg-msg');
+    this.skipIntro = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('sg-msg');
     await this.say(g, SAY.welcome, { mood: 'panic' });
-    this.setPhase('INTRO', { step: 'rules' });
-    await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' }); this.taught = true;
+    // the first player can skip the explanation
+    if (!this.skipIntro) { this.setPhase('INTRO', { step: 'rules' }); await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' }); }
+    this.taught = true;
     const pool = shuffle(POOL);
     // testing only: SG_FIRST=pit,park puts those stages up for the first votes
     for (const k of (process.env.SG_FIRST || '').split(',').reverse()) if (pool.includes(k)) { pool.splice(pool.indexOf(k), 1); pool.unshift(k); }
@@ -332,6 +333,7 @@ class Shotgun {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && this.phase === 'INTRO') { this.skipIntro = true; this.cue = null; this.wake('skip'); } return {};
       case 'addBot': if (this.phase === 'LOBBY' && this.vip()?.id === pid) return this.addBot(true); return {};
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};

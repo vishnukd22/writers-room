@@ -2,7 +2,7 @@
 (() => {
   const $ = (q) => document.querySelector(q);
   const esc = W.esc;
-  const socket = io();
+  const socket = io(); window.__gnSocket = socket; // the shared skip button uses it
   const main = $('#main'); const hud = $('#hud');
   const params = new URLSearchParams(location.search);
   $('#jcode').value = (params.get('room') || localStorage.getItem('wr:code') || '').toUpperCase();
@@ -56,7 +56,7 @@
 
   // ---------------------------------------------------------------- helpers
   const vipName = () => S.players.find((p) => p.id === S.vipId)?.name || 'the first player';
-  const skipBtn = () => (S.me.vip ? '<button class="btn ghost sm skip" data-a="skip">Skip ahead</button>' : '');
+  const skipBtn = () => (S.me.vip && S.phase !== 'INTRO' ? '<button class="btn ghost sm skip" data-a="skip">Skip ahead</button>' : ''); // in the intro, the shared Skip the explanation button shows instead
   const tv = (title, sub = '', ico = '📺') => `<div class="tv"><div class="ico">${ico}</div><h2 class="h">${title}</h2>${sub ? `<p class="lead">${sub}</p>` : ''}${skipBtn()}</div>`;
   const d = (id, fallback = '') => (id in drafts ? drafts[id] : fallback);
   const dots = (n, cap) => `<span class="dots">${Array.from({ length: cap }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;

@@ -148,10 +148,10 @@ class Game {
   // ------------------------------------------------------------ the night
   async run(g) {
     for (const p of this.players) p.hurryLine = fill(pick(W.HOST.hurry), { w: p.name });
-    this.setPhase('INTRO', { step: 'welcome' }); this.sfx('whoosh');
+    this.skipIntro = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('whoosh');
     await this.say(g, W.HOST.welcome);
-    this.setPhase('INTRO', { step: 'how' });
-    await this.say(g, W.HOST.how);
+    // the first player can skip the explanation
+    if (!this.skipIntro) { this.setPhase('INTRO', { step: 'how' }); await this.say(g, W.HOST.how); }
     if (voice.enabled()) this.players.forEach((p) => this.prefetch(p.hurryLine));
     await this.season(g);
     await this.seasonEnd(g);
@@ -440,6 +440,7 @@ class Game {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'FINAL' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && this.phase === 'INTRO') { this.skipIntro = true; this.cue = null; this.wake('skip'); } return {};
       case 'kick': this.kick(pid, a.id); return {};
       case 'profile': this.setProfile(pid, a); return {};
       case 'bust': if (this.phase !== 'LOBBY') return {}; return this.setBust(pid, a.n);

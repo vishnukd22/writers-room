@@ -191,11 +191,11 @@ class NothingToDeclare {
 
   // ------------------------------------------------------------ the night
   async run(g) {
-    this.setPhase('INTRO', { step: 'welcome' }); this.sfx('ntd-chime');
+    this.skipIntro = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('ntd-chime');
     await this.say(g, SAY.welcome, { mood: 'calm' });
-    this.setPhase('INTRO', { step: 'rules' });
-    await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' });
-    if (!this.taught) await this.pause(g, 4);
+    // the first player can skip the explanation
+    if (!this.skipIntro) { this.setPhase('INTRO', { step: 'rules' }); await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' }); }
+    if (!this.taught && !this.skipIntro) await this.pause(g, 4);
     this.taught = true;
     for (let r = 0; r < this.rounds; r++) await this.playRound(g, r);
     await this.ending(g);
@@ -409,6 +409,7 @@ class NothingToDeclare {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && this.phase === 'INTRO') { this.skipIntro = true; this.cue = null; this.wake('skip'); } return {};
       case 'addBot': if (this.phase === 'LOBBY' && this.vip()?.id === pid) return this.addBot(true); return {};
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};

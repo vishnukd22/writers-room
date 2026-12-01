@@ -120,7 +120,7 @@
       return tv('Look at the TV', '', '📺');
     },
     BOSS() { return S.step === 'intro' ? `${tv('The House', esc(S.x.room?.how || ''), '🏚️')}${skipBtn()}` : tv('Look at the TV', '', '📺'); },
-    INTRO() { return `${tv('Hollowmere House', 'The door has locked behind you. Mortimer is speaking. Look at the TV.', '🚪')}${skipBtn()}`; },
+    INTRO() { return `${tv('Hollowmere House', 'The door has locked behind you. Mortimer is speaking. Look at the TV.', '🚪')}`; }, // the shared Skip the explanation button shows here
     HALL() { return `${tv('Down the hallway...', `Room ${(S.x.next || 0) + 1} of ${S.rooms} is next. Stay together.`, '🕯️')}${skipBtn()}`; },
     ROOM() {
       const x = S.x; const r = x.room || {}; const m = me();

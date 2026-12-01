@@ -350,10 +350,10 @@ class BidCoin {
 
   // ------------------------------------------------------------ the game
   async run(g) {
-    this.setPhase('INTRO', { step: 'welcome' }); this.sfx('bc-door');
+    this.skipTut = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('bc-door');
     await this.say(g, L.SAY.welcome);
     if (!this.taught) {
-      this.skipTut = false;
+      // the first player can skip the explanation, from the welcome on
       for (let i = 0; i < L.TUTORIAL.length && !this.skipTut; i++) { this.setPhase('TUTORIAL', { step: i }); this.sfx('whoosh'); await this.say(g, L.TUTORIAL[i].line); }
       this.taught = true;
     } else { this.setPhase('INTRO', { step: 'how' }); await this.say(g, L.SAY.how); }
@@ -1030,6 +1030,7 @@ class BidCoin {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && ['INTRO', 'TUTORIAL'].includes(this.phase)) { this.skipTut = true; this.cue = null; this.wake('skip'); } return {};
       case 'addBot': if (this.phase === 'LOBBY' && this.vip()?.id === pid) return this.addBot(true); return {};
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};

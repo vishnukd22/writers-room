@@ -179,10 +179,11 @@ class LandGrab {
 
   // ------------------------------------------------------------ the game
   async run(g) {
-    this.setPhase('INTRO', { step: 'welcome' }); this.sfx('whoosh');
+    this.skipTut = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('whoosh');
     await this.say(g, L.SAY.welcome);
+    // the first player can skip the explanation, from the welcome on
     if (!this.taught) { await this.tutorial(g); this.taught = true; this.tipsOn = true; }
-    else { this.setPhase('INTRO', { step: 'how' }); await this.say(g, L.SAY.how); }
+    else if (!this.skipTut) { this.setPhase('INTRO', { step: 'how' }); await this.say(g, L.SAY.how); }
     this.setPhase('ROLES', {}, T.roles);
     this.sayOver(g, L.SAY.roles);
     await this.wait(ms(T.roles), () => this.players.every((p) => p.ready || !p.connected)); this.guard(g);
@@ -192,7 +193,6 @@ class LandGrab {
   }
 
   async tutorial(g) {
-    this.skipTut = false;
     for (let i = 0; i < L.TUTORIAL.length && !this.skipTut; i++) {
       this.setPhase('TUTORIAL', { step: i }); this.sfx('whoosh');
       await this.say(g, L.TUTORIAL[i].line);
@@ -425,6 +425,7 @@ class LandGrab {
       case 'again': this.playAgain(pid); return {};
       case 'menu': if (this.phase === 'END' && this.vip()?.id === pid) this.hooks.menu?.(); return {};
       case 'skip': this.skip(pid); return {};
+      case 'skipIntro': if (this.vip()?.id === pid && ['INTRO', 'TUTORIAL'].includes(this.phase)) { this.skipTut = true; this.cue = null; this.wake('skip'); } return {};
       case 'kick': this.kick(pid, a.id); return {};
       case 'bust': if (this.phase !== 'LOBBY') return {}; return this.setBust(pid, a.n);
       case 'skipTutorial': if (this.phase === 'TUTORIAL' && this.vip()?.id === pid) { this.skipTut = true; this.cue = null; this.wake('skip'); } return {};
