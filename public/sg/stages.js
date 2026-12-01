@@ -114,6 +114,26 @@ function gate(world, tr, s, text, hfn) {
 }
 
 // ------------------------------------------------------------ lighting per theme
+// a toy camel or goat, made of simple shapes, with legs that swing when it walks
+function makeAnimal(type) {
+  const camel = type === 'camel'; const g = new THREE.Group(); const sc = camel ? 1 : 0.55;
+  const fur = new THREE.MeshStandardMaterial({ color: camel ? 0xC9995B : 0xEDE6DA, roughness: 0.85 });
+  const dark = new THREE.MeshStandardMaterial({ color: camel ? 0x7A5530 : 0x5C4B3B, roughness: 0.8 });
+  const eye = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xFFE9A0, emissiveIntensity: 1.6 });
+  const box = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w * sc, h * sc, d * sc), m); o.position.set(x * sc, y * sc, z * sc); o.castShadow = true; parent.add(o); return o; };
+  box(1.0, 0.75, 1.9, fur, 0, 1.75, 0);
+  if (camel) { const hump = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), fur); hump.scale.set(1, 0.8, 1.2); hump.position.set(0, 2.25, -0.1); hump.castShadow = true; g.add(hump); }
+  const neck = new THREE.Group(); neck.position.set(0, (camel ? 1.9 : 1.95) * sc, 0.85 * sc); g.add(neck);
+  const n1 = new THREE.Mesh(new THREE.BoxGeometry(0.32 * sc, (camel ? 1.2 : 0.6) * sc, 0.32 * sc), fur); n1.position.set(0, (camel ? 0.5 : 0.25) * sc, 0.25 * sc); n1.rotation.x = camel ? 0.5 : 0.3; neck.add(n1);
+  const head = new THREE.Group(); head.position.set(0, (camel ? 1.05 : 0.55) * sc, (camel ? 0.6 : 0.35) * sc); neck.add(head);
+  box(0.42, 0.38, 0.75, fur, 0, 0, 0.2, head); box(0.3, 0.26, 0.2, dark, 0, -0.05, 0.6, head);
+  for (const x of [-0.2, 0.2]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06 * sc, 8, 6), eye); e.position.set(x * sc, 0.1 * sc, 0.32 * sc); head.add(e); }
+  if (!camel) for (const x of [-0.12, 0.12]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.06 * sc, 0.35 * sc, 6), dark); h.position.set(x * sc, 0.3 * sc, 0.05 * sc); h.rotation.x = -0.5; head.add(h); }
+  const legs = [];
+  for (const [x, z] of [[-0.32, 0.7], [0.32, 0.7], [-0.32, -0.7], [0.32, -0.7]]) { const pivot = new THREE.Group(); pivot.position.set(x * sc, 1.45 * sc, z * sc); const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2 * sc, 1.45 * sc, 0.2 * sc), fur); leg.position.y = -0.72 * sc; leg.castShadow = true; pivot.add(leg); g.add(pivot); legs.push(pivot); }
+  const tail = box(0.08, 0.6, 0.08, dark, 0, 1.7, -0.98); tail.rotation.x = 0.3;
+  return { g, legs, head };
+}
 export function lightTheme(world, theme) {
   const { scene, sun, hemi, grade } = world;
   const sky = (top, mid, bot) => world.canvasTex(4, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(0.55, mid); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h); }, false);
@@ -213,10 +233,24 @@ export async function buildStage(world, key, seed) {
   // ------------------------------------------------------------ stage specials
   const st = { key, theme, tr, root, obstacles, dyn, marks, hfn, startS: 6, finishS: tr.L - 14, special: {} };
   const traffic = async (s0, lane, v, m) => { const g = new THREE.Group(); const c = world.glossy(await world.model(m), 0.35); c.scale.setScalar(1.22); g.add(c); root.add(g); const o = { kind: 'car', s: s0, lane, v, v0: v, g, r: 1.2, x: 0, z: 0, pull: 0 }; dyn.push(o); return o; };
+  if (key === 'chase') {
+    // a busy evening road: slow cars on our side to weave past, and cars coming the other way
+    for (let i = 0; i < 9; i++) await traffic(70 + i * (tr.L / 10) + r() * 25, LANE, 8 + r() * 4, TRAFFIC[Math.floor(r() * TRAFFIC.length)]);
+    for (let i = 0; i < 6; i++) await traffic(60 + i * (tr.L / 6) + r() * 30, -LANE, -(10 + r() * 3), TRAFFIC[Math.floor(r() * TRAFFIC.length)]);
+  }
   if (key === 'rush' || key === 'pit' || key === 'dunes') {
     const n = key === 'rush' ? 9 : key === 'dunes' ? 3 : 0;
     for (let i = 0; i < n; i++) await traffic(60 + i * (tr.L / (n + 1)) + r() * 20, LANE, key === 'dunes' ? 9 : 8 + r() * 4, TRAFFIC[Math.floor(r() * TRAFFIC.length)]);
     for (let i = 0; i < (key === 'rush' ? 10 : 4); i++) await traffic(40 + i * (tr.L / 10) + r() * 30, -LANE, -(12 + r() * 4), TRAFFIC[Math.floor(r() * TRAFFIC.length)]);
+  }
+  if (key === 'night') {
+    // camels and goats wander across the farm road
+    const n = 8;
+    for (let i = 0; i < n; i++) {
+      const type = r() < 0.6 ? 'camel' : 'goat'; const m = makeAnimal(type); m.g.scale.setScalar(type === 'goat' ? 1.5 : 1.3); root.add(m.g); // a touch bigger so they read on the TV
+      const side = r() < 0.5 ? 1 : -1; const edge = W / 2 + 3;
+      dyn.push({ kind: 'animal', type, g: m.g, legs: m.legs, head: m.head, s: 110 + i * ((tr.L - 170) / n) + r() * 25, lat: side * (r() * edge), target: -side * edge, speed: type === 'goat' ? 1.5 : 0.9, rest: r() * 2, state: 'wander', r: type === 'goat' ? 0.8 : 1.2, x: 0, z: 0, face: -side });
+    }
   }
   if (key === 'rush') {
     // roadworks: cones across one lane in a few places

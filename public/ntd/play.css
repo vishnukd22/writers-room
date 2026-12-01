@@ -120,3 +120,46 @@ html.gn-phone .pack .gn-dock { background: var(--teal-d); border-top: 2px solid 
 .bag.empty p { margin: 0; }
 .warnline { margin: 0; background: #FFE2D8; border: 2px solid var(--red); color: var(--red); border-radius: 10px; padding: .4rem .6rem; font-weight: 800; font-size: .9rem; }
 .hhead .btn.ghost { padding: .3rem .6rem; font-size: .85rem; }
+
+/* one-time cards */
+.cards { display: flex; gap: .35rem; justify-content: center; flex-wrap: wrap; margin: .5rem 0; }
+.cardchip { font-size: .8rem; font-weight: 800; background: var(--mustard); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: .15rem .55rem; white-space: nowrap; }
+.cardchip.used { background: transparent; color: var(--cream); border-color: rgba(255,255,255,.3); text-decoration: line-through; opacity: .6; }
+.pouch, .usecard { font: inherit; display: grid; gap: .15rem; width: 100%; text-align: left; margin: .6rem 0; padding: .7rem .8rem; border-radius: 14px; border: 3px dashed var(--ink); background: var(--cream); color: var(--ink); touch-action: manipulation; }
+.pouch small, .usecard small { font-weight: 600; opacity: .8; }
+.pouch.on { border-style: solid; background: var(--mustard); box-shadow: 0 4px 0 var(--ink); }
+.usecard { background: var(--paper); box-shadow: 0 4px 0 var(--ink); border-style: solid; }
+.inform, .tipbox { background: var(--ink); color: var(--paper); border: 3px solid var(--mustard); border-radius: 14px; padding: .7rem .8rem; margin: .6rem 0; }
+.inform small, .tipbox small { color: var(--mustard); font-weight: 800; }
+.inform p, .tipbox p { font-family: var(--type); font-size: 1.15rem; margin: .3rem 0; }
+.inform p.small { font-family: var(--ui); font-size: .85rem; color: var(--cream); margin-top: .5rem; }
+.tipline { margin: .3rem 0 0; font-weight: 800; color: var(--mustard); }
+.tagp { font-style: normal; font-size: .85rem; background: var(--mustard); color: var(--ink); border-radius: 8px; padding: .05rem .4rem; white-space: nowrap; }
+.lawyerbox { text-align: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; padding: .9rem; box-shadow: 0 5px 0 var(--ink); }
+.lawyerbox h3 { margin: 0; font-family: var(--head); font-weight: 400; font-size: 1.6rem; }
+.lawyerbox p { margin: .3rem 0 0; }
+
+/* ---------- push-your-luck ---------- */
+.pk .h { margin: .4rem 0 .1rem; font-size: 1.3rem; }
+.pk .sub { margin: 0 0 .5rem; opacity: .8; font-size: .9rem; }
+.cover { display: grid; gap: .35rem; }
+.offer { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.offer .card { cursor: pointer; transition: transform .12s; }
+.offer .card.on { outline: .25rem solid var(--mustard); transform: translateY(-3px) rotate(-1deg); }
+.offer .card em.in { position: absolute; top: .3rem; left: .3rem; background: var(--mustard); color: var(--ink); font: 800 .75rem var(--ui); font-style: normal; padding: .1rem .4rem; border-radius: .3rem; border: .12rem solid var(--ink); }
+.weigh { display: grid; grid-template-columns: auto auto 1fr; gap: .5rem; align-items: center; margin: .8rem 0 .4rem; font-weight: 800; }
+.weigh i { height: .9rem; border-radius: 99px; border: .14rem solid var(--ink); background: linear-gradient(90deg, var(--green) 0 calc(var(--w) * 100%), var(--cream) calc(var(--w) * 100%)); }
+.odds { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin: .3rem 0 .6rem; }
+.odds p { margin: 0; padding: .45rem .6rem; border-radius: .6rem; border: .14rem solid var(--ink); background: var(--paper); color: var(--ink); font-size: .9rem; }
+.odds .win b { color: var(--green); } .odds .lose b { color: var(--red); } .odds .clean { grid-column: 1 / -1; }
+.lucky { background: #DFF5D8; color: #1D5B2F; border: .16rem solid #1D5B2F; border-radius: .7rem; padding: .6rem .8rem; font-weight: 800; }
+.dhead .kg { font: 700 2.2rem var(--type); margin: .2rem 0; }
+.left { text-align: center; font-weight: 800; margin: .6rem 0 .2rem; }
+.btn.red { background: var(--red); color: #fff; } .btn.green { background: var(--green); color: #fff; }
+.mini.contra { border-left: .35rem solid var(--mustard); }
+.minis, .mybag { display: grid; gap: .35rem; margin-top: .6rem; }
+.mybag small { font-weight: 800; opacity: .8; }
+.rev small { font-weight: 800; opacity: .8; } .rev.mine .res { outline: .25rem solid var(--mustard); }
+.score { text-align: center; } .score .ico { font-size: 3.5rem; } .score h2 { font-size: 2.4rem; margin: .2rem 0; }
+.score .up { color: #7EE29B; font-weight: 800; } .score .down { color: #FF8A80; font-weight: 800; }
+.cash.neg { color: #FF8A80; }

@@ -1,8 +1,9 @@
 'use strict';
-// NOTHING TO DECLARE: airport customs, inspired by Sheriff of Nottingham.
-// Each round one player is the customs officer. Everyone else packs a suitcase on their phone from a hand of real items,
-// picks a lane, and (in the green lane) says what's inside. The officer waves bags through or opens them.
-// Contraband found: the traveller pays a fine. Honest bag opened: the officer pays the traveller. Bribes are welcome.
+// NOTHING TO DECLARE: airport customs, push-your-luck.
+// Each round one player is the customs officer. Every traveller gets a suitcase and a dodgy offer of contraband,
+// and decides how much to sneak in. More contraband pays more, but the bag gets heavier on the scale.
+// The officer can only search a few bags. Smuggled goods pay out; caught, you pay a fine to the officer;
+// a clean bag searched, the officer pays you. Bribes go to the officer for every bag waved through.
 // Supervisor Brenda runs the hall over the tannoy. Biscuit the beagle can sniff one bag per round.
 const crypto = require('crypto');
 const fs = require('fs');
@@ -10,7 +11,7 @@ const path = require('path');
 const voice = require('./voice');
 const photos = require('./bc-photos');
 const { SAY } = require('./ntd-lines');
-const { CATS, LEGAL, ITEMS, BY_ID } = require('./ntd-items');
+const { CATS, ITEMS, BY_ID } = require('./ntd-items');
 
 photos.register(ITEMS);
 
@@ -23,25 +24,38 @@ const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const strip = voice.stripTags;
 const fill = (t, o) => String(t).replace(/\{(\w+)\}/g, (_, k) => (o[k] ?? ''));
 const aed = (n) => `AED ${Math.round(n).toLocaleString('en-US')}`;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 class Cancelled extends Error {}
 
 const COLORS = ['#E8553D', '#1E9C93', '#F2B33D', '#3A6EA5', '#C25B8C', '#6E9C3A', '#8C5BC2', '#D9822B'];
 const BOT_NAMES = ['Ahmed', 'Bella', 'Carlos', 'Dina', 'Erik', 'Fatima', 'Gopal', 'Hana'];
 const MIN = 2; const MAX = 8;
-const START_CASH = 5000;
-const GREEN_MAX = 4; const RED_MAX = 6; // the duty-free allowance, and the most a red-lane bag can hold
-const DUTY = 0.05; // the red lane's customs duty, the same five percent the UAE charges
-const SORRY = 500; // what the officer pays per item when they open an honest bag
-const SWAPS = 2; // items you can swap for new ones each round
-const BONUS = { first: 3000, second: 1500, smuggler: 5000 };
+const START_CASH = 10000;
+const OFFER = 3; // contraband items on offer to each traveller each round
+const COVER = 2; // legal items already in every suitcase
+const FINE = 0.5; // caught: pay the officer half the street value
+const COMP = 4000; // a clean bag searched: the officer pays this
+const BRIBE_MAX = 10000; const BRIBE_STEP = 1000;
+const LUCKY = 1.5; // the poorest traveller's offer is worth this much more
+const SPEAK = 1.12; // Brenda talks a little faster than ElevenLabs' normal pace
+const PACK_T = 40; const TALK_T = 20;
+// what each piece of contraband sells for in this game: big enough to be worth the risk, from silly to serious
+const STREET = {
+  'ntd-cash': 14000, 'ntd-gold-bar': 14000, 'ntd-rolex': 12000, 'ntd-u238': 11000, 'ntd-ivory': 10000, 'ntd-macaw': 9000,
+  'ntd-beluga': 8000, 'ntd-behike': 7000, 'ntd-hoverboard': 6000, 'ntd-fake-lv': 5000, 'ntd-fireworks': 5000, 'ntd-jamon': 4500,
+  'ntd-vapes': 4000, 'ntd-haggis': 3500, 'ntd-durian': 3500, 'ntd-mimolette': 3000, 'ntd-kinder': 3000, 'ntd-gum': 2500,
+  'ntd-poppy-bagels': 2500, 'ntd-beach-sand': 2500,
+};
+const CONTRA = ITEMS.filter((i) => i.cat === 'contra' && STREET[i.id]);
+const LEGAL_ITEMS = ITEMS.filter((i) => i.cat !== 'contra');
+// how many searches the officer gets, by how many travellers there are
+const searchesFor = (t) => clamp(Math.round(t / 2.5), 1, 3);
 
 function bustPool() {
   let nums = [];
   try { nums = fs.readdirSync(path.join(__dirname, '..', 'public', 'assets', 'img')).map((f) => /^bust-(\d+)\.(png|jpe?g|webp)$/i.exec(f)).filter(Boolean).map((m) => Number(m[1])); } catch (e) { nums = []; }
   return nums.length >= 4 ? [...new Set(nums)].sort((a, b) => a - b) : [...Array(16).keys()].map((i) => i + 1);
 }
-const declText = (cat, n) => `${n} ${n === 1 ? CATS[cat].one : CATS[cat].many}`;
-const listText = (names) => (names.length <= 1 ? names[0] || 'nothing' : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 class NothingToDeclare {
   constructor(code, hooks, opts = {}) {
@@ -51,7 +65,7 @@ class NothingToDeclare {
     this.fx = []; this.fxSeq = 0; this.timers = []; this.busts = bustPool(); this.taught = false;
     this.reset();
   }
-  reset() { Object.assign(this, { round: -1, rounds: 0, officer: null, bags: [], deck: [], sniffed: false, choice: null, two: false, awards: null, lastBribeLine: 0 }); }
+  reset() { Object.assign(this, { round: -1, rounds: 0, officer: null, bags: [], sniffed: false, searches: 0, searchesLeft: 0, lucky: null, deskBag: null, lastBribeLine: 0 }); }
 
   // ------------------------------------------------------------ plumbing (same pattern as the other games)
   P(id) { return this.players.find((p) => p.id === id); }
@@ -83,13 +97,13 @@ class NothingToDeclare {
   }
   check() { const w = this.waiter; if (w && w.doneFn && w.doneFn()) w.resolve('done'); }
   wake(reason) { if (this.waiter) this.waiter.resolve(reason); }
-  skip(byId) { if (byId && byId !== this.vip()?.id) return; if (['LOBBY', 'END', 'PACK'].includes(this.phase) || (this.phase === 'DESK' && this.d.step === 'talk')) return; this.cue = null; this.wake('skip'); }
+  skip(byId) { if (byId && byId !== this.vip()?.id) return; if (['LOBBY', 'END', 'PACK'].includes(this.phase) || (this.phase === 'DESK' && ['talk', 'sniff'].includes(this.d.step))) return; this.cue = null; this.wake('skip'); }
   pause(g, s) { return this.wait(ms(s)).then(() => this.guard(g)); }
   shiftClock() { /* nothing in this game counts down on its own */ }
 
   // ------------------------------------------------------------ Brenda, on the tannoy
-  prefetch(text, urgent = false) { return voice.get(text, voice.NTD(), urgent, false).catch(() => null); }
-  estimate(text) { return Math.min(22000, 700 + strip(text).length * 62); }
+  prefetch(text, urgent = false) { return voice.get(text, voice.NTD(), urgent, false, SPEAK).catch(() => null); }
+  estimate(text) { return Math.min(20000, 600 + (strip(text).length * 62) / SPEAK); }
   async makeCue(text, opts = {}) {
     let audioId = null;
     if (voice.enabled()) audioId = await Promise.race([this.prefetch(text, opts.urgent !== false), new Promise((r) => setTimeout(() => r(null), opts.maxWait || 7000))]);
@@ -152,11 +166,9 @@ class NothingToDeclare {
     if (this.players.length < MIN) return { error: `Nothing to Declare needs at least ${MIN} players. Add a bot from the first phone.` };
     this.reset(); this.prefetchAll();
     const n = this.players.length;
-    this.two = n <= 3; // Two Bags: with 2 or 3 players, every traveller packs two suitcases
-    this.rounds = n <= 3 ? 6 : n;
+    this.rounds = n <= 3 ? Math.min(6, n * 2) : n; // everyone works the desk once (twice each with 2 or 3 players)
     this.order = shuffle(this.players.map((p) => p.id));
-    for (const p of this.players) Object.assign(p, { cash: START_CASH, hand: [], haul: [], swaps: SWAPS, packed: false, draft: null, stats: { fines: 0, comp: 0, bribesPaid: 0, bribesTaken: 0, caught: 0, cleared: 0, barked: 0, opened: 0, biggestBribe: 0 } });
-    this.deck = this.newDeck();
+    for (const p of this.players) Object.assign(p, { cash: START_CASH, delta: 0, cover: null, offer: null, take: [], bribe: 0, packed: false, bag: null, lucky: false, stats: { smuggled: 0, through: 0, fines: 0, comp: 0, bribesPaid: 0, bribesTaken: 0, caught: 0, catches: 0, collected: 0, wrong: 0, barked: 0, biggestBribe: 0 } });
     const g = ++this.runId; this.startWatchdog(g);
     this.run(g).catch((e) => { if (!(e instanceof Cancelled)) { console.error('ntd run error', e); this.finishGame(); } });
     return {};
@@ -174,13 +186,8 @@ class NothingToDeclare {
     }, 5000);
   }
 
-  // ------------------------------------------------------------ the cards
-  newDeck() { const d = []; for (const it of ITEMS) for (let i = 0; i < it.copies; i++) d.push(it.id); return shuffle(d); }
-  draw() { if (!this.deck.length) this.deck = this.newDeck(); return { uid: uid(), id: this.deck.pop() }; }
-  handSize() { return this.two ? 7 : 6; }
-  refill(p) { while (p.hand.length < this.handSize()) p.hand.push(this.draw()); }
-  item(inst) { const b = BY_ID[inst.id]; return { uid: inst.uid, id: inst.id, name: b.name, cat: b.cat, value: b.value, img: photos.urlFor(inst.id), line: b.line }; }
   travellers() { return this.players.filter((p) => p.id !== this.officer); }
+  item(id, value, extra = {}) { const b = BY_ID[id]; return { id, name: b.name, cat: b.cat, value: value ?? b.value, img: photos.urlFor(id), line: b.line, ...extra }; }
 
   // ------------------------------------------------------------ the night
   async run(g) {
@@ -188,312 +195,211 @@ class NothingToDeclare {
     await this.say(g, SAY.welcome, { mood: 'calm' });
     this.setPhase('INTRO', { step: 'rules' });
     await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' });
-    if (this.two && !this.taught) await this.say(g, SAY.rulesTwo, { mood: 'calm' });
+    if (!this.taught) await this.pause(g, 4);
     this.taught = true;
     for (let r = 0; r < this.rounds; r++) await this.playRound(g, r);
-    await this.awardsNight(g);
+    await this.ending(g);
+  }
+  // each traveller's suitcase: two legal things for cover, and the contraband offer
+  deal(p, lucky) {
+    const cover = shuffle(LEGAL_ITEMS).slice(0, COVER).map((it) => this.item(it.id, it.value, { uid: uid(), kg: 1 + Math.round(Math.random() * 20) / 10 }));
+    // one cheap, one middling, one big, so there is always a real choice
+    const by = [...CONTRA].sort((a, b) => STREET[a.id] - STREET[b.id]); const third = Math.ceil(by.length / 3);
+    const offer = [by.slice(0, third), by.slice(third, third * 2), by.slice(third * 2)].map((tier) => pick(tier))
+      .map((it) => this.item(it.id, Math.round((STREET[it.id] * (lucky ? LUCKY : 1)) / 100) * 100, { uid: uid(), base: STREET[it.id] }));
+    Object.assign(p, { cover, offer, take: [], bribe: 0, packed: false, lucky: !!lucky, bag: null });
   }
   async playRound(g, r) {
     this.round = r; this.officer = this.order[r % this.order.length]; this.sniffed = false; this.bags = [];
-    for (const p of this.players) { this.refill(p); p.swaps = SWAPS; p.packed = false; p.draft = null; }
+    const trav = this.travellers(); this.searches = searchesFor(trav.length); this.searchesLeft = this.searches;
+    // the poorest traveller gets a lucky break: a better offer, so nobody is ever out of it
+    const poor = [...trav].sort((a, b) => a.cash - b.cash); const lucky = poor.length > 1 && poor[0].cash < poor[1].cash ? poor[0].id : null;
+    this.lucky = lucky;
+    for (const p of trav) this.deal(p, p.id === lucky);
+    for (const p of this.players) p.delta = 0;
     const off = this.P(this.officer);
-    this.setPhase('ROUND', { step: 'officer', last: r === this.rounds - 1 }); this.sfx('ntd-chime');
-    await this.say(g, r === this.rounds - 1 ? `${SAY.lastRound} ${fill(pick(SAY.officer), { name: off.name })}` : fill(pick(SAY.officer), { name: off.name }), { mood: 'calm' });
+    this.setPhase('ROUND', { last: r === this.rounds - 1 }); this.sfx('ntd-chime');
+    await this.say(g, `${r === this.rounds - 1 ? `${SAY.lastRound} ` : ''}${fill(pick(SAY.officer), { name: off.name, n: SAY.searches[this.searches] })}`, { mood: 'calm' });
     // packing
-    const T = this.two ? 80 : 60;
-    this.setPhase('PACK', {}, T);
-    this.sayOver(g, pick(SAY.pack));
-    this.later(g, ms(T - 10), () => { if (this.phase === 'PACK') this.sayOver(g, pick(SAY.packHurry)); });
-    await this.wait(ms(T), () => this.travellers().every((p) => p.packed)); this.guard(g);
-    for (const p of this.travellers()) if (!p.packed) this.finalisePack(p, true);
-    // onto the belt
-    this.setPhase('BELT', {}); this.sfx('ntd-belt');
-    await this.pause(g, 2.6); this.sfx('ntd-xray');
-    await this.pause(g, 1.2);
-    // the red lane first: honest, dull, and quick
-    const red = this.bags.filter((b) => b.lane === 'red');
-    if (red.length) {
-      for (const b of red) { const owner = this.P(b.pid); const items = b.items.map((u) => b.inst[u]); const val = items.reduce((s, it) => s + BY_ID[it.id].value, 0); b.duty = Math.ceil((val * DUTY) / 10) * 10; owner.cash -= b.duty; for (const it of items) owner.haul.push({ ...it, smug: false, r }); b.done = true; }
-      this.setPhase('RED', { bags: red.map((b) => b.id) }); this.sfx('ntd-stamp');
-      await this.say(g, red.length === 1 ? fill(pick(SAY.redLane), { name: this.P(red[0].pid).name }) : fill(pick(SAY.redLane), { name: listText(red.map((b) => this.P(b.pid).name)) }), { mood: 'calm' });
-      await this.pause(g, 1.2);
-    }
-    // the green lane: one bag at a time, at the desk
-    const green = shuffle(this.bags.filter((b) => b.lane === 'green'));
-    for (const b of green) await this.desk(g, b);
-    // the scores
+    this.setPhase('PACK', {}, PACK_T);
+    this.sayOver(g, lucky ? `${pick(SAY.pack)} ${fill(SAY.underdog, { name: this.P(lucky).name })}` : pick(SAY.pack));
+    this.later(g, ms(PACK_T - 10), () => { if (this.phase === 'PACK') this.sayOver(g, pick(SAY.packHurry)); });
+    await this.wait(ms(PACK_T), () => this.travellers().every((p) => p.packed)); this.guard(g);
+    for (const p of this.travellers()) if (!p.packed) this.zip(p);
+    // the bags, in a random order, and Brenda's lines for each, made while the belt runs
+    this.bags = shuffle(this.travellers().map((p) => p.bag));
+    for (const b of this.bags) { b.deskLine = fill(pick(SAY.desk), { name: this.P(b.pid).name, kg: b.kg }) + (b.bribe ? ` ${fill(pick(SAY.bribe), { amt: aed(b.bribe) })}` : ''); this.prefetch(b.deskLine); }
+    this.setPhase('BELT', {}); this.sfx('ntd-belt'); this.later(this.runId, ms(1.6), () => this.sfx('ntd-xray'));
+    await this.pause(g, 3);
+    for (const b of this.bags) await this.desk(g, b);
+    await this.reveal(g);
     this.setPhase('SCORES', { last: r === this.rounds - 1 }); this.sfx('ntd-chime');
     await this.say(g, pick(SAY.scores), { mood: 'calm' });
-    await this.pause(g, 3);
-  }
-  async desk(g, bag) {
-    const owner = this.P(bag.pid); const off = this.P(this.officer);
-    const what = declText(bag.decl, bag.items.length);
-    this.choice = null; this.deskBag = bag; bag.sniff = null;
-    // Brenda's lines for whatever's inside are recorded now, in case the bag gets opened
-    for (const u of bag.items) this.prefetch(BY_ID[bag.inst[u].id].line);
-    this.setPhase('DESK', { bag: bag.id, step: 'intro' }); this.sfx('ntd-thud');
-    await this.say(g, fill(pick(SAY.desk), { name: owner.name, what }), { mood: 'calm' });
-    if (bag.bribe > 0) { this.sfx('ntd-cash'); await this.say(g, fill(pick(SAY.bribe), { name: owner.name, amt: aed(bag.bribe) }), { mood: 'suspicious' }); }
-    // the talking: the officer decides, everyone else shouts
-    const TALK = this.players.length >= 7 ? 20 : 25;
-    this.setStep({ step: 'talk' }, TALK); this.sfx('ntd-tick');
-    while (!this.choice) {
-      const r = await this.wait(Math.max(30, this.endsAt - Date.now()), () => !!this.choice || this.sniffNow); this.guard(g);
-      if (this.sniffNow) {
-        this.sniffNow = false; const left = Math.max(10000, this.endsAt - Date.now());
-        this.setStep({ step: 'sniff' }, 0); this.sfx('ntd-sniff'); this.sayOver(g, pick(SAY.sniff));
-        await this.pause(g, 2.6);
-        const bark = bag.items.some((u) => BY_ID[bag.inst[u].id].cat === 'contra');
-        bag.sniff = bark ? 'bark' : 'quiet'; if (bark) owner.stats.barked++;
-        this.setStep({ step: 'sniffed' }, 0); this.sfx(bark ? 'ntd-bark' : 'ntd-chime');
-        await this.say(g, pick(bark ? SAY.bark : SAY.quiet), { mood: bark ? 'gotcha' : 'calm' });
-        this.setStep({ step: 'talk' }, Math.round(left / 1000 / SPEED)); this.sfx('ntd-tick');
-        continue;
-      }
-      if (!this.choice && (r === 'time' || r === 'watchdog')) { this.choice = 'timeout'; }
-    }
-    const choice = this.choice; this.endsAt = null;
-    const items = bag.items.map((u) => bag.inst[u]);
-    if (choice === 'wave' || choice === 'timeout') {
-      const paid = bag.bribe > 0 && owner.cash >= bag.bribe ? bag.bribe : 0;
-      if (paid) { owner.cash -= paid; off.cash += paid; owner.stats.bribesPaid += paid; off.stats.bribesTaken += paid; owner.stats.biggestBribe = Math.max(owner.stats.biggestBribe, paid); }
-      for (const it of items) owner.haul.push({ ...it, smug: BY_ID[it.id].cat !== bag.decl, r: this.round });
-      owner.stats.cleared++;
-      bag.result = { kind: 'wave', paid }; bag.done = true;
-      this.setStep({ step: 'wave', paid }, 0); this.sfx('ntd-stamp'); if (paid) this.later(g, ms(0.5), () => this.sfx('ntd-cash'));
-      await this.say(g, choice === 'timeout' ? SAY.timeout[0] : paid ? fill(pick(SAY.waveBribe), { amt: aed(paid) }) : pick(SAY.wave), { mood: 'calm' });
-      await this.pause(g, 1.5);
-      return;
-    }
-    // open it
-    off.stats.opened++;
-    this.setStep({ step: 'open' }, 0); this.sfx('ntd-drumroll');
-    await this.say(g, pick(SAY.open), { mood: 'suspicious' });
-    this.sfx('ntd-zip');
-    const verdict = items.map((it) => ({ uid: it.uid, ok: BY_ID[it.id].cat === bag.decl }));
-    const bad = items.filter((it) => BY_ID[it.id].cat !== bag.decl);
-    let fine = 0; let comp = 0;
-    if (!bad.length) {
-      comp = SORRY * items.length;
-      off.cash -= comp; owner.cash += comp; owner.stats.comp += comp;
-      for (const it of items) owner.haul.push({ ...it, smug: false, r: this.round });
-    } else {
-      fine = bad.reduce((s, it) => s + Math.max(100, Math.ceil(BY_ID[it.id].value / 20) * 10), 0);
-      owner.cash -= fine; off.cash += fine; owner.stats.fines += fine; owner.stats.caught++;
-      for (const it of items) if (BY_ID[it.id].cat === bag.decl) owner.haul.push({ ...it, smug: false, r: this.round });
-    }
-    bag.result = { kind: bad.length ? 'caught' : 'honest', fine, comp, verdict }; bag.done = true;
-    this.setStep({ step: 'reveal', verdict, fine, comp }, 0);
-    await this.pause(g, 0.9 + items.length * 0.75);
-    if (bad.length) {
-      this.sfx('ntd-alarm');
-      if (bad.some((it) => it.id === 'ntd-macaw')) this.later(g, ms(0.6), () => this.sfx('ntd-squawk'));
-      if (bad.some((it) => BY_ID[it.id].cat === 'contra')) this.later(g, ms(1.1), () => this.sfx('ntd-gasp'));
-      this.setStep({ step: 'stamp' }, 0); this.later(g, ms(0.3), () => this.sfx('ntd-stamp'));
-      const worst = [...bad].sort((a, b) => BY_ID[b.id].value - BY_ID[a.id].value)[0];
-      await this.say(g, `${BY_ID[worst.id].line} ${fill(pick(SAY.caught), { name: owner.name, what: CATS[bag.decl].many, amt: aed(fine) })}`, { mood: 'gotcha' });
-      this.sfx('ntd-coins');
-    } else {
-      this.setStep({ step: 'stamp' }, 0); this.later(g, ms(0.3), () => this.sfx('ntd-stamp')); this.later(g, ms(1), () => this.sfx('ntd-coins'));
-      await this.say(g, fill(pick(SAY.honest), { name: owner.name, amt: aed(comp) }), { mood: 'sigh' });
-      if (Math.random() < 0.4) this.sfx('ntd-laugh');
-    }
-    await this.pause(g, 1.6);
-  }
-
-  // ------------------------------------------------------------ the awards night
-  totals() {
-    const out = {};
-    for (const p of this.players) {
-      const goods = p.haul.reduce((s, it) => s + BY_ID[it.id].value, 0);
-      out[p.id] = { cash: p.cash, goods, bonus: 0, bonuses: [] };
-    }
-    // the duty-free crowns: most items of each legal kind (ties share)
-    const crowns = [];
-    for (const cat of LEGAL) {
-      const counts = this.players.map((p) => ({ id: p.id, n: p.haul.filter((it) => BY_ID[it.id].cat === cat).length })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
-      if (!counts.length) continue;
-      const top = counts[0].n; const firsts = counts.filter((c) => c.n === top);
-      const rest = counts.filter((c) => c.n < top); const second = rest.length ? rest.filter((c) => c.n === rest[0].n) : [];
-      for (const c of firsts) { out[c.id].bonus += BONUS.first; out[c.id].bonuses.push({ cat, place: 1, amt: BONUS.first }); }
-      if (firsts.length === 1) for (const c of second) { out[c.id].bonus += BONUS.second; out[c.id].bonuses.push({ cat, place: 2, amt: BONUS.second }); }
-      crowns.push({ cat, first: firsts.map((c) => c.id), second: firsts.length === 1 ? second.map((c) => c.id) : [], n: top });
-    }
-    // Smuggler of the Year: the most contraband through
-    const sm = this.players.map((p) => ({ id: p.id, n: p.haul.filter((it) => it.smug && BY_ID[it.id].cat === 'contra').length })).filter((c) => c.n > 0).sort((a, b) => b.n - a.n);
-    let smuggler = null;
-    if (sm.length) { const top = sm[0].n; const tied = sm.filter((c) => c.n === top); smuggler = { ids: tied.map((c) => c.id), n: top }; for (const c of tied) { out[c.id].bonus += BONUS.smuggler; out[c.id].bonuses.push({ cat: 'contra', place: 1, amt: BONUS.smuggler }); } }
-    for (const id of Object.keys(out)) out[id].total = out[id].cash + out[id].goods + out[id].bonus;
-    return { out, crowns, smuggler };
-  }
-  async awardsNight(g) {
-    this.setPhase('AWARDS', { step: 'intro' }); this.sfx('ntd-chime');
-    await this.say(g, SAY.awardsIntro, { mood: 'calm' });
-    // what really got through
-    for (const id of this.order) {
-      const p = this.P(id); if (!p) continue;
-      const sm = p.haul.filter((it) => it.smug).sort((a, b) => BY_ID[b.id].value - BY_ID[a.id].value);
-      this.setStep({ step: 'smuggled', who: id }, 0); this.sfx(sm.length ? 'ntd-zip' : 'ntd-thud');
-      if (sm.length) {
-        const names = sm.slice(0, 2).map((it) => BY_ID[it.id].name.replace(/^(A|An) /, (m) => m.toLowerCase()));
-        const what = sm.length > 2 ? `${names.join(', ')} and ${sm.length - 2} more` : listText(names);
-        await this.say(g, fill(pick(SAY.smuggled), { name: p.name, what }), { mood: 'sigh' });
-        if (sm.some((it) => BY_ID[it.id].cat === 'contra')) this.sfx('ntd-gasp');
-      } else await this.say(g, fill(SAY.cleanRecord, { name: p.name }), { mood: 'calm' });
-      await this.pause(g, 1.4);
-    }
-    const t = this.totals(); this.awards = t;
-    this.setStep({ step: 'crowns' }, 0); this.sfx('ntd-stamp');
-    await this.say(g, SAY.royalty, { mood: 'calm' });
     await this.pause(g, 4);
-    if (t.smuggler) {
-      this.setStep({ step: 'smuggler' }, 0); this.sfx('ntd-drumroll');
-      await this.say(g, fill(SAY.smuggler, { name: listText(t.smuggler.ids.map((id) => this.P(id)?.name || '')) }), { mood: 'suspicious' });
-      await this.pause(g, 1.5);
+  }
+  // zipping a suitcase fixes what's in it and how heavy it is
+  zip(p) {
+    if (p.bag) return;
+    const take = p.offer.filter((it) => p.take.includes(it.uid));
+    const value = take.reduce((s, it) => s + it.value, 0);
+    // a clean case weighs 11 to 18 kg; each piece of contraband adds about 4, give or take, so the scale is a hint, not proof
+    const kg = Math.round((10 + p.cover.reduce((s, it) => s + it.kg, 0) + Math.random() * 4 + take.reduce((s) => s + 2.5 + Math.random() * 3, 0)) * 10) / 10;
+    const bribe = clamp(Math.round((p.bribe || 0) / BRIBE_STEP) * BRIBE_STEP, 0, Math.min(BRIBE_MAX, Math.max(0, p.cash)));
+    p.bag = { id: uid(), pid: p.id, cover: p.cover, take, value, kg, bribe, sniff: null, call: null, result: null };
+    p.packed = true; this.sync(); this.check();
+  }
+  async desk(g, b) {
+    const owner = this.P(b.pid); this.deskBag = b;
+    if (this.searchesLeft <= 0) { b.call = 'wave'; b.auto = true; this.setPhase('DESK', { step: 'auto' }); await this.pause(g, 1.2); return; }
+    this.setPhase('DESK', { step: 'intro' }); this.sfx('ntd-thud');
+    await this.say(g, b.deskLine, { mood: 'suspicious', maxWait: 4000 });
+    // the questioning: the officer decides, and the traveller can push the bribe up
+    this.setPhase('DESK', { step: 'talk' }, TALK_T); this.deskUntil = Date.now() + ms(TALK_T);
+    while (!b.call) {
+      this.sniffChanged = false;
+      await this.wait(Math.max(30, this.deskUntil - Date.now()), () => !!b.call || this.sniffChanged); this.guard(g);
+      if (b.call) break;
+      if (this.sniffChanged || this.d.step === 'sniff') { if (this.d.step === 'sniff') this.deskUntil = Math.max(this.deskUntil, Date.now() + ms(3)); continue; }
+      if (Date.now() >= this.deskUntil - 50) break;
     }
+    if (!b.call) {
+      // no decision: if the remaining searches would cover everyone left, search; otherwise wave
+      b.call = 'wave'; b.auto = true; this.sayOver(g, pick(SAY.timeout));
+    }
+    if (b.call === 'search') { this.searchesLeft--; this.sfx('ntd-stamp'); this.setPhase('DESK', { step: 'flagged' }); await this.say(g, pick(SAY.search), { mood: 'suspicious', maxWait: 2500 }); }
+    else { this.sfx('ntd-stamp'); this.setPhase('DESK', { step: 'cleared' }); await this.say(g, pick(SAY.wave), { mood: 'calm', maxWait: 2500 }); }
+    await this.pause(g, 0.8);
+    if (this.searchesLeft <= 0 && this.bags.some((y) => !y.call && y !== b)) await this.say(g, SAY.noSearches, { mood: 'sigh' });
+    void owner;
+  }
+  // Biscuit has a sniff. Runs on timers, so the desk's clock keeps going underneath
+  sniffBag(g, b) {
+    this.sniffed = true; this.setStep({ step: 'sniff' }); this.sfx('ntd-sniff'); this.sniffChanged = true; this.check();
+    this.sayOver(g, pick(SAY.sniff));
+    this.later(g, ms(2.4), () => {
+      if (this.deskBag !== b) return;
+      // Biscuit is good, not perfect
+      const n = b.take.length; const bark = Math.random() < (n ? 0.55 + 0.15 * n : 0.15);
+      b.sniff = bark ? 'bark' : 'quiet'; this.sfx(bark ? 'ntd-bark' : 'ntd-thud');
+      if (bark) this.P(b.pid).stats.barked++;
+      this.deskUntil = Math.max(this.deskUntil, Date.now() + ms(8)); this.d.step = 'talk'; this.endsAt = this.deskUntil;
+      this.sayOver(g, pick(bark ? SAY.bark : SAY.quiet), { mood: bark ? 'gotcha' : 'sigh' });
+      this.sniffChanged = true; this.check(); this.sync(); this.botTurn();
+    });
+  }
+  // every bag opened, one at a time: what got through, and who got caught
+  async reveal(g) {
+    this.setPhase('REVEAL', { step: 'intro' }); this.sfx('ntd-drumroll');
+    await this.say(g, SAY.revealIntro, { mood: 'calm' });
+    const off = this.P(this.officer);
+    for (const b of this.bags) {
+      const p = this.P(b.pid); const n = b.take.length; const what = n ? this.listOf(b.take) : 'nothing';
+      let line; let kind;
+      if (b.call === 'search') {
+        if (n) { kind = 'caught'; const fine = Math.round((b.take.reduce((t, it) => t + it.base, 0) * FINE) / 100) * 100; /* the lucky break pays more, but the fine doesn't grow with it */ p.cash -= fine; off.cash += fine; p.delta -= fine; off.delta += fine; b.result = { kind, fine }; p.stats.caught++; p.stats.fines += fine; off.stats.catches++; off.stats.collected += fine; line = fill(pick(SAY.caught), { name: p.name, what, amt: aed(fine) }); }
+        else { kind = 'wrongly'; p.cash += COMP; off.cash -= COMP; p.delta += COMP; off.delta -= COMP; b.result = { kind, comp: COMP }; p.stats.comp += COMP; off.stats.wrong++; line = fill(pick(SAY.wrongly), { name: p.name, amt: aed(COMP) }); }
+      } else {
+        const paid = Math.min(b.bribe, Math.max(0, p.cash + (n ? b.value : 0)));
+        if (n) { kind = 'smuggled'; p.cash += b.value; p.delta += b.value; p.stats.smuggled += b.value; p.stats.through += n; line = fill(pick(SAY.smuggled), { name: p.name, what, amt: aed(b.value) }); }
+        else { kind = 'clean'; line = paid ? fill(SAY.cleanBribe, { name: p.name, amt: aed(paid) }) : fill(pick(SAY.cleanWave), { name: p.name }); }
+        if (paid) { p.cash -= paid; off.cash += paid; p.delta -= paid; off.delta += paid; p.stats.bribesPaid += paid; off.stats.bribesTaken += paid; if (n) line += ` ${fill(SAY.smuggledBribe, { amt: aed(paid) })}`; }
+        b.result = { kind, paid };
+      }
+      if (b.bribe > p.stats.biggestBribe) p.stats.biggestBribe = b.bribe;
+      this.setPhase('REVEAL', { step: 'bag', bag: b.id }); this.sfx(kind === 'caught' ? 'ntd-alarm' : kind === 'smuggled' ? 'ntd-cash' : kind === 'wrongly' ? 'ntd-laugh' : 'ntd-zip');
+      await this.say(g, line, { mood: kind === 'caught' ? 'gotcha' : kind === 'smuggled' || kind === 'wrongly' ? 'sigh' : 'calm' });
+      await this.pause(g, 1);
+    }
+  }
+  listOf(items) {
+    const names = items.map((it) => it.name.replace(/^(A|An) /, (m) => m.toLowerCase()));
+    return names.length <= 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  }
+  async ending(g) {
     this.finishGame();
-    const ranked = [...this.players].sort((a, b) => t.out[b.id].total - t.out[a.id].total);
-    const tied = ranked.filter((p) => t.out[p.id].total === t.out[ranked[0].id].total);
+    const ranked = this.d.ranked.map((id) => this.P(id));
+    const tied = ranked.filter((p) => p.cash === ranked[0].cash);
     await this.say(g, tied.length > 1 ? SAY.tie : fill(SAY.winner, { name: ranked[0].name }), { mood: 'gotcha' });
   }
   finishGame() {
-    const t = this.awards || this.totals(); this.awards = t;
-    const ranked = [...this.players].sort((a, b) => t.out[b.id].total - t.out[a.id].total).map((p) => p.id);
+    const ranked = [...this.players].sort((a, b) => b.cash - a.cash).map((p) => p.id);
     const st = this.players.map((p) => ({ id: p.id, ...p.stats }));
     const best = (k, min = 1) => { const s = [...st].sort((a, b) => b[k] - a[k])[0]; return s && s[k] >= min ? s : null; };
     const fun = [];
-    const bb = best('biggestBribe'); if (bb) fun.push({ title: 'Biggest bribe', who: bb.id, text: aed(bb.biggestBribe) });
-    const ca = best('caught'); if (ca) fun.push({ title: 'Most often caught', who: ca.id, text: `${ca.caught} ${ca.caught === 1 ? 'time' : 'times'}` });
+    const sm = best('smuggled'); if (sm) fun.push({ title: 'Smuggler of the year', who: sm.id, text: `${aed(sm.smuggled)} smuggled in` });
+    const ey = best('catches'); if (ey) fun.push({ title: 'Eagle eye', who: ey.id, text: `${ey.catches} ${ey.catches === 1 ? 'catch' : 'catches'}` });
+    const tk = best('bribesTaken'); if (tk) fun.push({ title: 'Most corrupt officer', who: tk.id, text: `${aed(tk.bribesTaken)} in bribes` });
+    const ca = best('caught'); if (ca) fun.push({ title: 'Worst poker face', who: ca.id, text: `caught ${ca.caught} ${ca.caught === 1 ? 'time' : 'times'}` });
     const co = best('comp'); if (co) fun.push({ title: 'Wrongly accused', who: co.id, text: `${aed(co.comp)} in compensation` });
-    const bk = best('barked'); if (bk) fun.push({ title: "Biscuit's favourite", who: bk.id, text: `barked at ${bk.barked} ${bk.barked === 1 ? 'time' : 'times'}` });
-    const tk = best('bribesTaken'); if (tk) fun.push({ title: 'Most corrupt officer', who: tk.id, text: `${aed(tk.bribesTaken)} taken` });
+    const bb = best('biggestBribe'); if (bb) fun.push({ title: 'Biggest bribe', who: bb.id, text: aed(bb.biggestBribe) });
     this.setPhase('END', { ranked, fun: fun.slice(0, 4) }); this.sfx('ntd-chime');
   }
 
-  // ------------------------------------------------------------ packing
-  // a pack is up to two bags: { items: [uid], lane: 'green'|'red', decl: category, bribe }
-  checkPack(p, bags) {
-    if (!Array.isArray(bags)) return { error: 'Pack your bag first' };
-    bags = bags.slice(0, this.two ? 2 : 1).map((b) => ({ items: [...new Set((b?.items || []).map(String))], lane: b?.lane === 'red' ? 'red' : 'green', decl: String(b?.decl || ''), bribe: Math.max(0, Math.round(Number(b?.bribe) || 0)) }));
-    const hand = new Map(p.hand.map((h) => [h.uid, h])); const used = new Set();
-    for (const [i, b] of bags.entries()) {
-      if (!b.items.length) { if (i === 0) return { error: 'Put at least one thing in your suitcase' }; continue; }
-      for (const u of b.items) { if (!hand.has(u) || used.has(u)) return { error: 'That item is not in your hand' }; used.add(u); }
-      if (b.lane === 'green') {
-        if (b.items.length > GREEN_MAX) return { error: `The green lane allows ${GREEN_MAX} items at most` };
-        if (!LEGAL.includes(b.decl)) return { error: 'Say what is in the bag' };
-      } else {
-        if (b.items.length > RED_MAX) return { error: `A bag holds ${RED_MAX} items at most` };
-        if (b.items.some((u) => BY_ID[hand.get(u).id].cat === 'contra')) return { error: 'Contraband cannot go in the red lane. The X-ray sees everything.' };
-        b.decl = null; b.bribe = 0;
-      }
-    }
-    const total = bags.filter((b) => b.items.length && b.lane === 'green').reduce((s, b) => s + b.bribe, 0);
-    if (total > Math.max(0, p.cash)) return { error: "You don't have that much cash for bribes" };
-    return { bags: bags.filter((b) => b.items.length) };
-  }
+  // ------------------------------------------------------------ what players do
   pack(p, a) {
-    if (this.phase !== 'PACK' || p.id === this.officer) return { error: 'Not now' };
-    const r = this.checkPack(p, a.bags);
-    if (r.error) { if (!a.done) p.draft = null; return a.done ? r : {}; }
-    p.draft = r.bags;
-    if (a.done) { this.finalisePack(p, false); this.sfx('ntd-zip'); this.check(); }
-    this.sync(); return {};
-  }
-  finalisePack(p, late) {
-    if (p.packed) return;
-    let bags = p.draft;
-    if (!bags || !bags.length) bags = this.botPack(p, late && !p.bot ? 'safe' : null);
-    const hand = new Map(p.hand.map((h) => [h.uid, h]));
-    for (const [slot, b] of bags.entries()) {
-      const inst = {}; for (const u of b.items) inst[u] = hand.get(u);
-      this.bags.push({ id: uid(), pid: p.id, slot, items: b.items, inst, lane: b.lane, decl: b.decl, bribe: b.bribe || 0 });
-    }
-    const used = new Set(bags.flatMap((b) => b.items));
-    p.hand = p.hand.filter((h) => !used.has(h.uid));
-    p.packed = true; p.draft = null;
-  }
-  swap(p, u) {
-    if (this.phase !== 'PACK' || p.packed) return { error: 'Not now' };
-    if (p.swaps <= 0) return { error: 'No swaps left this round' };
-    const i = p.hand.findIndex((h) => h.uid === u); if (i < 0) return {};
-    p.hand[i] = this.draw(); p.swaps--; p.draft = null; this.sync(); return { ok: true };
+    if (this.phase !== 'PACK' || p.id === this.officer || p.packed) return {};
+    const take = [...new Set((a.take || []).map(String))].filter((u) => p.offer.some((it) => it.uid === u)).slice(0, OFFER);
+    p.take = take; p.bribe = clamp(Math.round((Number(a.bribe) || 0) / BRIBE_STEP) * BRIBE_STEP, 0, Math.min(BRIBE_MAX, Math.max(0, p.cash)));
+    if (a.done) this.zip(p); else this.sync();
+    return {};
   }
   raise(p, amt) {
-    if (this.phase !== 'DESK' || !['intro', 'talk', 'sniff', 'sniffed'].includes(this.d.step)) return {};
-    const bag = this.deskBag; if (!bag || bag.pid !== p.id) return {};
-    amt = Math.round(Number(amt) || 0); if (amt <= bag.bribe) return {};
-    if (amt > Math.max(0, p.cash)) return { error: "You don't have that much" };
-    bag.bribe = amt; this.sfx('ntd-cash');
-    if (Date.now() - this.lastBribeLine > 4000) { this.lastBribeLine = Date.now(); this.sayOver(this.runId, fill(pick(SAY.bribeUp), { amt: aed(amt) })); }
+    const b = this.deskBag; if (this.phase !== 'DESK' || this.d.step !== 'talk' || !b || b.pid !== p.id) return {};
+    amt = clamp(Math.round((Number(amt) || 0) / BRIBE_STEP) * BRIBE_STEP, 0, Math.min(BRIBE_MAX, Math.max(0, p.cash)));
+    if (amt <= b.bribe) return { error: amt >= BRIBE_MAX ? `Bribes top out at ${aed(BRIBE_MAX)}` : "You can't afford more" };
+    b.bribe = amt; this.sfx('ntd-coins');
+    if (Date.now() - (this.lastBribeLine || 0) > 3500) { this.lastBribeLine = Date.now(); this.sayOver(this.runId, fill(pick(SAY.bribeUp), { amt: aed(amt) })); }
     this.sync(); return {};
   }
   decide(p, what) {
-    if (this.phase !== 'DESK' || p.id !== this.officer || this.choice) return {};
-    if (what === 'sniff') { if (this.sniffed || this.d.step !== 'talk') return { error: 'Biscuit has already sniffed this round' }; this.sniffed = true; this.sniffNow = true; this.check(); return {}; }
-    if (!['wave', 'open'].includes(what) || !['talk', 'sniffed'].includes(this.d.step)) return {};
-    this.choice = what; this.check(); return {};
+    const b = this.deskBag; if (this.phase !== 'DESK' || p.id !== this.officer || !b || b.call) return {};
+    if (what === 'sniff') { if (this.sniffed || this.d.step !== 'talk' || b.sniff) return {}; this.sniffBag(this.runId, b); return {}; }
+    if (this.d.step !== 'talk') return {};
+    if (what === 'search') { if (this.searchesLeft <= 0) return { error: 'No searches left' }; b.call = 'search'; }
+    else if (what === 'wave') b.call = 'wave';
+    else return {};
+    this.check(); return {};
   }
 
   // ------------------------------------------------------------ bots
-  // a bot packs: sometimes honest (green or red), sometimes it hides contraband under the most common legal kind
-  botPack(p, mode = null) {
-    const hand = p.hand.map((h) => ({ ...h, cat: BY_ID[h.id].cat, value: BY_ID[h.id].value }));
-    const legal = hand.filter((h) => h.cat !== 'contra'); const contra = hand.filter((h) => h.cat === 'contra').sort((a, b) => b.value - a.value);
-    const byCat = {}; for (const h of legal) (byCat[h.cat] = byCat[h.cat] || []).push(h);
-    const best = Object.entries(byCat).sort((a, b) => b[1].length - a[1].length || b[1].reduce((s, x) => s + x.value, 0) - a[1].reduce((s, x) => s + x.value, 0))[0];
-    const bags = [];
-    const cash = Math.max(0, p.cash);
-    const mk = (items, lane, decl, bribe = 0) => ({ items: items.map((h) => h.uid), lane, decl: lane === 'green' ? decl : null, bribe: lane === 'green' ? Math.min(cash, bribe) : 0 });
-    const smuggle = mode !== 'safe' && contra.length && Math.random() < 0.55;
-    if (smuggle) {
-      const n = contra[0].value > 20000 ? 1 : Math.min(2, contra.length);
-      const hide = contra.slice(0, n); const cover = best ? best[1].slice(0, GREEN_MAX - n) : [];
-      const decl = best ? best[0] : pick(LEGAL);
-      const val = hide.reduce((s, h) => s + h.value, 0);
-      const bribe = Math.random() < 0.5 ? Math.min(3000, Math.round((val * (0.04 + Math.random() * 0.1)) / 100) * 100) : 0;
-      bags.push(mk([...hide, ...cover], 'green', decl, bribe));
-    } else if (best) {
-      const sameKind = best[1].slice(0, GREEN_MAX);
-      if (Math.random() < 0.3 && legal.length > sameKind.length) bags.push(mk(legal.slice(0, RED_MAX), 'red'));
-      else bags.push(mk(sameKind, 'green', best[0], Math.random() < 0.15 ? 200 + Math.round(Math.random() * 8) * 100 : 0));
-    } else bags.push(mk(contra.slice(0, 1), 'green', pick(LEGAL), 0));
-    if (this.two) {
-      const used = new Set(bags.flatMap((b) => b.items)); const left = legal.filter((h) => !used.has(h.uid));
-      const lc = {}; for (const h of left) (lc[h.cat] = lc[h.cat] || []).push(h);
-      const b2 = Object.entries(lc).sort((a, b) => b[1].length - a[1].length)[0];
-      if (b2) bags.push(mk(b2[1].slice(0, GREEN_MAX), 'green', b2[0]));
-    }
-    return bags;
+  botPack(p) {
+    // braver when behind, and with a lucky offer
+    const behind = p.cash < START_CASH; const r = Math.random() + (behind ? 0.15 : 0) + (p.lucky ? 0.15 : 0);
+    const n = r < 0.25 ? 0 : r < 0.55 ? 1 : r < 0.82 ? 2 : 3;
+    const take = [...p.offer].sort((a, b) => b.value - a.value).slice(0, n).map((it) => it.uid);
+    let bribe = 0;
+    if (n >= 2 && Math.random() < 0.45) bribe = (2 + Math.floor(Math.random() * 4)) * 1000;
+    if (n === 0 && Math.random() < 0.2) bribe = 3000; // a clean bag with a bribe, to bait a search
+    this.pack(p, { take, bribe, done: true });
+  }
+  botOfficer(off, b) {
+    // suspicion from the scale, Biscuit and the envelope; and use the searches before the queue runs out
+    const left = this.bags.filter((y) => !y.call).length;
+    if (left > 1 && this.searchesLeft >= left) return 'search';
+    let s = 0.12 + (b.kg - 17) * 0.07 + (b.sniff === 'bark' ? 0.45 : b.sniff === 'quiet' ? -0.25 : 0);
+    if (b.bribe >= 3000) s -= Math.min(0.3, b.bribe / 25000);
+    s += (this.searchesLeft / left - 0.4) * (left > 1 ? 0.5 : 0.2);
+    return Math.random() < clamp(s, 0.03, 0.95) ? 'search' : 'wave';
   }
   botTurn() {
-    const g = this.runId; const bots = this.players.filter((p) => p.bot);
+    const bots = this.players.filter((p) => p.bot);
     if (!bots.length) return;
-    if (this.phase === 'PACK') {
-      for (const b of bots) if (b.id !== this.officer && !b.packed) this.later(g, ms(3 + Math.random() * 12), () => { if (this.phase === 'PACK' && !b.packed) { this.finalisePack(b, false); this.sfx('ntd-zip'); this.check(); this.sync(); } });
-    }
-    if (this.phase === 'DESK') {
-      const bag = this.deskBag; if (!bag) return;
-      const off = this.P(this.officer); const owner = this.P(bag.pid);
-      if (owner?.bot && this.d.step === 'talk' && !bag.botRaised && Math.random() < 0.3) {
-        bag.botRaised = true; const hidden = bag.items.some((u) => BY_ID[bag.inst[u].id].cat !== bag.decl);
-        if (hidden && owner.cash > bag.bribe + 500) this.later(g, ms(4 + Math.random() * 6), () => this.raise(owner, bag.bribe + 500 + Math.round(Math.random() * 4) * 250));
-      }
-      if (off?.bot && (this.d.step === 'talk' || this.d.step === 'sniffed')) {
-        this.later(g, ms((this.d.step === 'sniffed' ? 1.5 : 4) + Math.random() * 7), () => {
-          if (this.phase !== 'DESK' || this.choice || this.deskBag !== bag || !['talk', 'sniffed'].includes(this.d.step)) return;
-          if (!this.sniffed && this.d.step === 'talk' && Math.random() < 0.35) { this.decide(off, 'sniff'); return; }
-          let p = 0.36 + (bag.items.length - 1) * 0.06;
-          if (bag.sniff === 'bark') p = 0.88; else if (bag.sniff === 'quiet') p = 0.1;
-          if (bag.bribe >= 1000) p *= 0.45; else if (bag.bribe > 0) p *= 0.75;
-          this.decide(off, Math.random() < p ? 'open' : 'wave');
+    const g = this.runId;
+    if (this.phase === 'PACK') for (const p of bots) if (p.id !== this.officer && !p.packed) this.later(g, ms(3 + Math.random() * 8), () => { if (this.phase === 'PACK' && !p.packed) this.botPack(p); });
+    if (this.phase === 'DESK' && this.d.step === 'talk') {
+      const b = this.deskBag; const off = this.P(this.officer); const owner = this.P(b.pid);
+      if (owner?.bot && b.take.length && !b.botRaised && Math.random() < 0.3) { b.botRaised = true; this.later(g, ms(2 + Math.random() * 5), () => this.raise(owner, b.bribe + 2000)); }
+      if (off?.bot && !b.botThinking) {
+        b.botThinking = true;
+        this.later(g, ms(3 + Math.random() * 4), () => {
+          if (this.deskBag !== b || b.call) return;
+          if (!this.sniffed && !b.sniff && b.kg > 18 && Math.random() < 0.5) { this.decide(off, 'sniff'); this.later(g, ms(6), () => { if (this.deskBag === b && !b.call && this.d.step === 'talk') this.decide(off, this.botOfficer(off, b)); }); return; }
+          this.decide(off, this.botOfficer(off, b));
         });
       }
     }
   }
 
-  // ------------------------------------------------------------ what players do
   act(pid, a) {
     const me = this.P(pid); if (!me) return { error: 'Not in a game' };
     this.lastActive = Date.now();
@@ -507,7 +413,6 @@ class NothingToDeclare {
       case 'removeBots': if (this.phase === 'LOBBY' && this.vip()?.id === pid) this.removeBots(); return {};
       case 'kick': this.kick(pid, a.id); return {};
       case 'pack': return this.pack(me, a);
-      case 'swap': return this.swap(me, String(a.uid || ''));
       case 'bribe': return this.raise(me, a.amt);
       case 'decide': return this.decide(me, String(a.what || ''));
       default: return {};
@@ -515,57 +420,43 @@ class NothingToDeclare {
   }
 
   // ------------------------------------------------------------ what each screen sees
-  bagPub(b, reveal = false) {
+  bagPub(b, open = false) {
     if (!b) return null;
-    const o = { id: b.id, pid: b.pid, slot: b.slot, n: b.items.length, lane: b.lane, decl: b.decl, declText: b.decl ? declText(b.decl, b.items.length) : null, bribe: b.bribe, sniff: b.sniff || null, done: !!b.done, result: b.result ? { kind: b.result.kind, paid: b.result.paid || 0, fine: b.result.fine || 0, comp: b.result.comp || 0 } : null, duty: b.duty || 0 };
-    if (reveal) { o.items = b.items.map((u) => this.item(b.inst[u])); if (b.result?.verdict) o.verdict = b.result.verdict; }
+    const o = { id: b.id, pid: b.pid, kg: b.kg, bribe: b.bribe, sniff: b.sniff, call: b.call, auto: !!b.auto, n: open ? b.take.length : undefined };
+    if (open) { o.take = b.take; o.cover = b.cover; o.value = b.value; o.result = b.result; }
     return o;
   }
   view(me) {
     const ph = this.phase; const d = this.d;
     const v = {
       game: 'ntd', phase: ph, step: d.step || null, code: this.code, endsAt: this.endsAt, now: Date.now(), vipId: this.vip()?.id, test: this.test,
-      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, cash: p.cash ?? START_CASH, goods: p.haul ? p.haul.length : 0, packed: !!p.packed, bags: this.bags.filter((b) => b.pid === p.id).length })),
-      round: this.round, rounds: this.rounds, officer: this.officer, two: this.two, fx: this.fx, x: {}, cats: CATS,
-      rules: { greenMax: GREEN_MAX, redMax: RED_MAX, duty: DUTY, sorry: SORRY, swaps: SWAPS },
+      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, cash: p.cash ?? START_CASH, delta: p.delta || 0, packed: !!p.packed })),
+      round: this.round, rounds: this.rounds, officer: this.officer, lucky: this.lucky || null, searches: this.searches || 0, searchesLeft: this.searchesLeft ?? 0, sniffed: !!this.sniffed, fx: this.fx, x: {}, cats: CATS,
+      rules: { fine: FINE, comp: COMP, bribeMax: BRIBE_MAX, bribeStep: BRIBE_STEP, start: START_CASH, lucky: LUCKY },
     };
     const x = v.x;
     if (ph === 'LOBBY') { x.min = MIN; x.busts = this.busts.map((n) => ({ n, by: this.players.find((p) => p.bust === n)?.id || null })); }
     if (ph === 'ROUND') x.last = !!d.last;
-    if (ph === 'BELT') x.bags = this.bags.map((b) => this.bagPub(b));
-    if (ph === 'RED') x.bags = (d.bags || []).map((id) => { const b = this.bags.find((y) => y.id === id); return this.bagPub(b, true); });
-    if (ph === 'DESK') {
-      const b = this.deskBag; const open = ['reveal', 'stamp'].includes(d.step);
-      x.bag = this.bagPub(b, open); x.sniffed = this.sniffed; x.queue = this.bags.filter((y) => y.lane === 'green').map((y) => ({ id: y.id, pid: y.pid, done: !!y.done }));
-      if (open) { x.fine = d.fine || 0; x.comp = d.comp || 0; }
-      if (d.step === 'wave') x.paid = d.paid || 0;
-    }
+    if (['BELT', 'DESK', 'REVEAL'].includes(ph)) x.queue = this.bags.map((b) => ({ id: b.id, pid: b.pid, call: b.call, auto: !!b.auto, done: !!b.result, kind: b.result?.kind || null }));
+    if (ph === 'DESK') x.bag = this.bagPub(this.deskBag);
+    if (ph === 'REVEAL' && d.bag) x.bag = this.bagPub(this.bags.find((b) => b.id === d.bag), true);
     if (ph === 'SCORES') x.last = !!d.last;
-    if (ph === 'AWARDS' || ph === 'END') {
-      x.step = ph === 'END' ? 'final' : d.step;
-      if (d.who) { const p = this.P(d.who); x.who = d.who; x.smuggled = (p?.haul || []).filter((it) => it.smug).map((it) => ({ ...this.item(it) })); x.declared = (p?.haul || []).filter((it) => !it.smug).length; }
-      if (this.awards) {
-        const t = this.awards; x.crowns = t.crowns; x.smuggler = t.smuggler;
-        if (['smuggler', 'final'].includes(x.step) || ph === 'END') x.totals = t.out;
-        else x.totals = Object.fromEntries(Object.entries(t.out).map(([id, o]) => [id, { bonuses: o.bonuses }]));
-      }
-      if (ph === 'END') { x.ranked = d.ranked; x.fun = d.fun; x.hauls = Object.fromEntries(this.players.map((p) => [p.id, (p.haul || []).map((it) => this.item(it)).sort((a, b) => b.value - a.value).slice(0, 8)])); }
-    }
+    if (ph === 'END') { x.ranked = d.ranked; x.fun = d.fun; }
     if (!me) { v.cue = this.cue; v.joinUrl = this.joinUrl; v.qr = this.qr; v.voiceOn = voice.enabled(); v.preload = this.preloadList(); }
     else {
       const officer = me.id === this.officer;
-      v.me = { ...this.pub(me), vip: this.vip()?.id === me.id, cash: me.cash ?? START_CASH, officer, packed: !!me.packed, swaps: me.swaps ?? 0,
-        hand: (me.hand || []).map((h) => this.item(h)), bags: this.bags.filter((b) => b.pid === me.id).map((b) => this.bagPub(b, true)),
-        haul: ph === 'END' ? null : (me.haul || []).length };
-      if (ph === 'DESK' && this.deskBag?.pid === me.id) v.me.atDesk = this.bagPub(this.deskBag, true);
-      if (ph === 'DESK' && officer) v.me.canSniff = !this.sniffed && d.step === 'talk';
+      v.me = { ...this.pub(me), vip: this.vip()?.id === me.id, cash: me.cash ?? START_CASH, officer, packed: !!me.packed, lucky: !!me.lucky && !officer };
+      if (!officer && ['PACK', 'BELT', 'DESK', 'REVEAL'].includes(ph) && me.cover) Object.assign(v.me, { cover: me.cover, offer: me.offer, take: me.take, bribe: me.bribe });
+      if (me.bag && ph !== 'PACK') v.me.bag = this.bagPub(me.bag, true);
+      if (ph === 'DESK' && this.deskBag?.pid === me.id) v.me.atDesk = true;
+      if (ph === 'DESK' && officer) v.me.canSniff = !this.sniffed && d.step === 'talk' && !this.deskBag?.sniff;
     }
     return v;
   }
   preloadList() {
-    // the photos the TV will need next: what's at the desk now
-    const b = this.deskBag; if (!b || this.phase !== 'DESK') return [];
-    return b.items.map((u) => photos.urlFor(b.inst[u].id)).filter(Boolean);
+    // from the belt on, warm every photo this round could reveal, so nothing loads mid-reveal
+    if (!['BELT', 'DESK', 'REVEAL'].includes(this.phase)) return [];
+    return (this.bags || []).flatMap((b) => [...b.take, ...b.cover].map((it) => it.img)).filter(Boolean);
   }
 }
 

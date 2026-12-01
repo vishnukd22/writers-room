@@ -85,7 +85,9 @@ A storage-locker bidding war for 2 to 8 players (bots can fill seats), about 15 
 - **Sid's Crew:** the first time players drop under AED 5,000, Shifty Sid says so on the TV and their phones quietly recruit them. In every auction they can place up to two fake "mystery" bids of +3,000 with money they don't have. On the TV a fake bid looks exactly like the Phantom Bidder card, so nobody can tell which it is. If a real bidder goes over it, Sid pays the shill AED 1,000. If the hammer falls on it, the shill is caught: fined AED 2,000 (never below zero), named on the TV, and nobody gets the locker. The end awards include "Sid's best shill".
 - **Sid's loan:** once a game, a player under AED 5,000 can borrow half the table's average cash (at least 10,000, at most 60,000) with two taps on their phone. At the very end, before the winner is announced, Sid collects the loan plus 60%. Anyone who can't pay loses everything they have, and Sid's associates appear on the TV. Pictures `bc-shill`, `bc-caught`, `bc-loan` and `bc-repo`; sounds `bc-shill-bid`, `bc-commission`, `bc-caught`, `bc-loan` and `bc-repo`.
 
-**Jackpots:** at most one legendary find per locker, and the priciest cars only turn up in the vault, so one lucky locker can't decide the game.
+**Jackpots:** about one locker in four holds a legendary find (roughly two a game), with at most one per locker, and the priciest cars only turn up in the vault, so one lucky locker can't decide the game.
+
+**Lockers match their story:** each locker's owner (a school's lost and found, a boxing gym, a ship captain...) has a set of places, and every item is tagged with the places it would turn up (see `server/bc-places.js`). About 85% of a locker comes from its places; the rest is the odd surprise.
 
 One locker in the middle of the game is a mystery locker (no peeking). Most games have a garage locker with a car at the back, from a rusty Corolla to a classic worth around AED 100,000. The last locker is a billionaire's vault with more and better things. The AI invents one or two one-of-a-kind finds each game.
 
@@ -123,21 +125,21 @@ A trivia game show for 2 to 8 players (bots can fill seats), about 20 minutes. E
 
 ## Nothing to Declare
 
-A smuggling and bluffing game for 2 to 8 players, about 25 minutes (closer to 35 with 8). It's airport customs, inspired by the board game Sheriff of Nottingham. Supervisor Brenda runs the hall over the tannoy, and Biscuit the beagle helps at the desk.
+A push-your-luck smuggling game for 2 to 8 players, about 20 to 30 minutes. It's airport customs. Supervisor Brenda runs the hall over the tannoy, and Biscuit the beagle helps at the desk.
 
 1. Each round, one player is the customs officer. Everyone else is a traveller. The officer job moves round, so everyone gets a turn.
-2. Travellers get a hand of real items on their phone, with real UAE prices: perfume, sweets, gadgets and fashion, plus contraband (a gold bar, a live macaw, Cuban cigars, a haggis, chewing gum for Singapore...). Each round you can swap up to 2 items for new ones.
-3. Pack your suitcase and pick a lane:
-   - **Nothing to Declare (green):** up to 4 items, and you say what kind they are ("3 bottles of perfume"). You can lie. You can also leave a bribe on the desk.
-   - **Goods to Declare (red):** pay 5% duty and you are never searched. No contraband allowed.
-4. At the desk, one green bag at a time, the officer waves it through or opens it. Everyone argues for 25 seconds. Once per round, the officer can send Biscuit, who barks if there's contraband.
-   - **Waved through:** everything gets in, and the officer keeps any bribe.
-   - **Opened and you lied:** anything that isn't what you said is seized, and you pay the officer half its value.
-   - **Opened and you were honest:** the officer pays you AED 500 for every item.
-5. Everyone starts with AED 5,000. You can go into debt.
-6. **The Customs Awards Night** at the end reveals what everyone really smuggled. Bonuses: most items of each legal kind gets AED 3,000 (second gets AED 1,500), and the Smuggler of the Year (most contraband through) gets AED 5,000. Cash plus the value of your goods plus bonuses decides the winner.
+2. **Pack.** Every traveller gets a suitcase with two legal things in it for cover, and a dodgy offer of three pieces of contraband (a gold bar, a live macaw, Cuban cigars, a haggis, chewing gum for Singapore...). Pick none, one, two or all three. Each one adds money if it gets through, and makes the bag heavier on the scale. You can also leave a bribe for the officer, up to AED 10,000.
+3. **The desk.** One bag at a time goes on the scale, and the TV shows its weight. A clean bag weighs 11 to 18 kg and each piece of contraband adds about 4, give or take, so the weight is a hint, not proof. The officer has 20 seconds to ask questions, then searches the bag or waves it through. Once per round, the officer can send Biscuit, who usually barks at contraband (but not always). The traveller can raise their bribe while they're at the desk.
+4. **Only a few searches.** The officer gets 1 search with 2 or 3 travellers, 2 with 4 to 6, and 3 with 7. Once they're used up, everyone else walks through.
+5. **The reveal.** At the end of the round every bag is opened, searched or not:
+   - **Waved through with contraband:** you keep its full value. Your bribe goes to the officer.
+   - **Waved through, clean:** nothing happens, except your bribe goes to the officer.
+   - **Searched with contraband:** it's seized, and you pay the officer half its value.
+   - **Searched, clean:** wrongly accused. The officer pays you AED 4,000. Your bribe comes back.
+6. Everyone starts with AED 10,000. You can go into debt. Whoever has the least cash gets a **lucky offer** each round: their contraband pays half as much again, but the fine stays the same, so there's always a way back.
+7. Richest at the end wins. Fun awards: Smuggler of the year, Eagle eye, Most corrupt officer, Worst poker face, Wrongly accused and Biggest bribe.
 
-**Two Bags:** with 2 or 3 players, every traveller packs two suitcases each round, and there are 6 rounds.
+**Rounds:** one round per player, so everyone is the officer once (twice each with 2 or 3 players).
 
 The item photos come from Wikimedia Commons, the same way as BID-COIN!'s. To check them, open `/bidcoin/gallery`. The items are at the bottom, under "Nothing to Declare". If a photo is wrong, put a better search in `server/bc-photo-overrides.json` (the item's name in the game starts with `ntd-`).
 
@@ -147,13 +149,13 @@ Open `/tv/nothing-to-declare?test` on the TV. The lobby then has **Add bot**, **
 
 ## Shotgun
 
-A team driving game for 2 to 8 players, about 15 minutes. Everyone is in one car, delivering a five-tier wedding cake, and each phone controls one part of it: Left, Right, Pedals (gas, brake and the gearbox) or Co-pilot (map, nitro, horn and lights). With fewer players, people get more than one part. Nobody can see the whole picture, so you have to shout at each other. Dolly, the wedding planner, calls on the TV throughout. She is not calm.
+A team driving game for 2 to 8 players, about 15 minutes. Everyone is in one car, delivering a five-tier wedding cake, and each phone controls one part of it: steering, gas, brake, the gearbox, nitro or the horn. With fewer players, people get more than one part. Steering is a lever that stays where you leave it: the further you slide it, the harder the wheels turn, and you slide it back to straighten up. With one steering player it goes from full left to full right. With a Left player and a Right player, each has a lever from 0 to full in their direction, and the car steers by the difference. The TV shows both levers. If your phone has more than one control, turn it sideways: steering on the left, everything else on the right. Nobody can see the whole picture, so you have to shout at each other. Dolly, the wedding planner, calls on the TV throughout. She is not calm: a fast, worried voice (ElevenLabs "Laura" by default; change it with `ELEVENLABS_SG_VOICE_ID`).
 
 1. Every crash, bump and kerb costs the cake a little. The cake meter on the TV is the score. Arriving late melts the icing too.
-2. Stage 1 is always Rush Hour. After each stage, everyone votes on which way to go next, from two choices. Five more stages are picked this way.
+2. Stage 1 is always Rush Hour. After each stage, everyone votes on which way to go next, from two choices. Three more stages are picked this way, then the Grand Entrance: five stages in all.
 3. Jobs move one seat after every stage, so everyone gets a turn at everything.
-4. The stages: **Rush Hour** (traffic and roadworks, honk to clear the way), **The Parallel Park** (reverse into a space between two supercars), **Night Road** (the lights drain the battery, so switch them on and off), **The Jump** (a broken bridge, use nitro on the ramp and lean in the air), **Police Chase** (road blocks, and the police ram you), **Pit Stop** (stop in the box, then everyone does a quick task on their phone that repairs the cake) and **Desert Dunes** (the steering in the sand reacts late).
-5. **The Grand Entrance:** the finale. The car is parked and the team carries the cake into the hotel on a tray. Players are split into left and right, and each side holds LIFT when the tray dips their way. Watch out for the steps, the uncle, the waiter and the toddler.
+4. The stages: **Rush Hour** (traffic and roadworks, honk to clear the way), **The Parallel Park** (reverse into a space between two supercars), **Night Road** (camels and goats wander onto the road; honk to scare them off, and brake if one freezes), **The Jump** (a broken bridge, use nitro on the ramp and lean in the air), **Police Chase** (busy traffic both ways, road blocks, and police who try to box you in: if one stays right beside you for about two seconds you're pulled over, the car stops for 3 seconds and the cake takes a big hit), **Pit Stop** (stop in the box, then everyone does a quick task on their phone that repairs the cake) and **Desert Dunes** (the steering in the sand reacts late).
+5. **The Grand Entrance:** the finale. The car is parked and the team carries the cake into the hotel on a tray. Everyone holds their phone flat, like the tray, and the cake leans with the average tilt of all the phones: when it leans one way, tilt the other way. iPhones ask once for permission to use motion (tap **Turn on tilt**, then Allow). Phones without a motion sensor get two buttons instead. Watch out for the steps, the uncle, the waiter and the toddler.
 6. The ending depends on how much cake is left: perfect (70% or more), damaged, or ruined.
 
 The TV draws the game in 3D, so use a laptop or computer that's not too old for the TV. If it struggles, it lowers its own quality after a few seconds. You can also set it yourself by adding `?q=0` (fastest) up to `?q=3` (best) to the TV address.

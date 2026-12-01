@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const C = require('./bc-items');
+const PL = require('./bc-places'); // what kind of place each locker came from, and what turns up there
 const L = require('./bc-lines');
 const voice = require('./voice');
 const ai = require('./ai');
@@ -78,10 +79,11 @@ const GARAGES = [
 
 // How good a locker is, secretly. mix: what most things are. back: the thing at the back.
 const GRADES = {
-// Tuned so one lucky locker can't decide the game: jackpots are rarer and hold fewer legends than before.
-  dud: { w: 32, mix: { j: 58, d: 30, r: 6, l: 0, x: 6 }, back: { j: 20, d: 30, r: 15, x: 35 } },
-  fair: { w: 54, mix: { j: 40, d: 39, r: 15, l: 1, x: 5 }, back: { d: 40, r: 43, l: 5, x: 12 } },
-  jackpot: { w: 14, mix: { j: 30, d: 34, r: 27, l: 3, x: 6 }, back: { r: 55, l: 35, x: 10 } },
+// A middle ground: big finds turn up in about one locker in four (roughly two a game), and there's still at most one
+// legend per locker, so a single lucky locker can't decide the whole game.
+  dud: { w: 28, mix: { j: 55, d: 31, r: 8, l: 0, x: 6 }, back: { j: 18, d: 30, r: 20, l: 2, x: 30 } },
+  fair: { w: 52, mix: { j: 36, d: 38, r: 19, l: 2, x: 5 }, back: { d: 32, r: 46, l: 12, x: 10 } },
+  jackpot: { w: 20, mix: { j: 26, d: 33, r: 31, l: 4, x: 6 }, back: { r: 48, l: 44, x: 8 } },
 };
 const AVG_ITEM = 3000; // what a bot assumes an unseen thing is worth
 
@@ -255,11 +257,13 @@ class BidCoin {
     return { uid: uid(), id: d.id, img: d.id, name: d.name, cat: d.cat, rar: 'z', value, pct: d.pct || 0, line: d.line,
       look: { id: look.id, img: look.img || look.id, name: look.name, cat: look.cat, line: look.line, value: look.value } };
   }
-  pickItem(rar, bias, used) {
+  pickItem(rar, bias, used, places = []) {
     let pool = C.ITEMS.filter((i) => i.rar === rar && !used.has(i.id));
     if (!pool.length) pool = C.ITEMS.filter((i) => i.rar === rar);
+    // mostly things that belong in this kind of place; now and then something odd, for the story
+    const fit = places.length ? pool.filter((i) => PL.fits(i, places)) : [];
     const biased = pool.filter((i) => bias.includes(i.cat));
-    const it = biased.length && Math.random() < 0.65 ? pick(biased) : pick(pool);
+    const it = fit.length && Math.random() < 0.85 ? pick(fit) : biased.length && Math.random() < 0.65 ? pick(biased) : pick(pool);
     used.add(it.id); return it;
   }
   buildLockers() {
@@ -280,14 +284,15 @@ class BidCoin {
       if (origin.curse) { mix.x *= 2.2; backT.x = (backT.x || 0) * 2; }
       const count = mega ? 8 : garage ? 5 : 6 + Math.floor(Math.random() * 3);
       const items = [];
-      for (let i = 0; i < count; i++) items.push(this.inst(this.pickItem(roll(mix), origin.bias, used), { mega }));
+      const places = PL.ORIGIN_PLACES[origin.name] || [];
+      for (let i = 0; i < count; i++) items.push(this.inst(this.pickItem(roll(mix), origin.bias, used, places), { mega }));
       // a sealed box swaps in for one of them, now and then
       if (Math.random() < (mega ? 0.6 : 0.28)) {
         const box = pick(C.CONTAINERS); const inner = this.pickItem(roll({ d: 35, r: 33, l: 15, x: 17 }), [], used);
         items[Math.floor(Math.random() * items.length)] = { ...this.inst({ ...box, rar: 's', value: 0 }), img: box.id, sealed: true, inner: this.inst(inner, { mega }) };
       }
       // the thing at the back: a car in a garage (and sometimes in the mega locker)
-      const backItem = garage || (mega && Math.random() < 0.2) ? this.pickCar(used, mega) : this.pickItem(roll(backT), origin.bias, used);
+      const backItem = garage || (mega && Math.random() < 0.2) ? this.pickCar(used, mega) : this.pickItem(roll(backT), origin.bias, used, places);
       items.push(this.inst(backItem, { mega: mega && backItem.rar !== 'c', back: true }));
       // a disaster, dressed up as something harmless
       if (Math.random() < DISASTER_CHANCE[special || 'normal']) {
@@ -299,7 +304,7 @@ class BidCoin {
       let legends = 0; const maxL = 1;
       items.forEach((it, i) => {
         if (!isLegend(it)) return; legends++; if (legends <= maxL) return;
-        const r = this.inst(this.pickItem('r', origin.bias, used), { mega, back: !!it.back });
+        const r = this.inst(this.pickItem('r', origin.bias, used, places), { mega, back: !!it.back });
         if (it.sealed) it.inner = r; else items[i] = r;
       });
       this.lockers.push({ n, total, origin: origin.name, special, grade: gname, items, price: 0, owner: null, phantom: false, plants: [], bets: {}, shown: 0, stolen: null, effects: [], result: null });

@@ -1,5 +1,5 @@
 // The Grand Entrance: the car can't go any further, so the cake is carried in on a tray.
-// Half the room holds the left side, half the right. Lift your side when it dips; lift together on the steps.
+// Everyone holds the tray with their phone. The cake leans with the bumps; tilt your phone the other way to keep it level.
 import { THREE, lerp, clamp, rng, makeCake, pawn } from './world.js';
 import { lightTheme } from './stages.js';
 
@@ -61,34 +61,34 @@ export async function buildEntrance(world, seed) {
 }
 
 export function createEntrance(world, E, opts = {}) {
-  const S = { t: 0, f: 0, roll: 0, rollV: 0, done: false, fell: false, tiltT: 0, events: new Set(), stepDone: new Set(), lift: { L: 0, R: 0 }, warn: 0, cue: null };
+  const S = { t: 0, f: 0, roll: 0, drift: 0, rollV: 0, hold: 0, done: false, fell: false, tiltT: 0, events: new Set(), stepDone: new Set(), lift: { L: 0, R: 0 }, warn: 0, cue: null };
   const out = { hits: [], events: [] }; const ev = (k, d) => out.events.push({ k, ...d });
   const LEN = E.curve.getLength(); const SPEED = 1.32;
   let acc = 0; let accT = 0; let act = null;
-  const botLift = { L: 0, R: 0 }; let react = { L: 0, R: 0 };
-  // lift: how many people on each side are holding LIFT (hL, hR), how many bots (bL, bR), and side sizes (nL, nR)
-  function step(dt, lift, cake) {
+  let botT = 0; let bumpT = 0;
+  // hands: { hum: [each person's phone tilt, -1..1], bots: how many bots }
+  function step(dt, hands, cake) {
     out.hits = []; out.events = [];
     if (S.done) { idle(dt); return out; }
     S.t += dt; S.f = Math.min(1, S.f + (SPEED * dt) / LEN);
     const p = E.curve.getPointAt(S.f); const tg = E.curve.getTangentAt(S.f);
     const onSteps = STEPS.some(([a, b]) => p.z > a && p.z < b);
-    // bots on each side lift when their side dips (a little late, like people)
-    for (const side of ['L', 'R']) {
-      const pr = S.roll + S.rollV * 0.25; const dips = side === 'L' ? pr < -0.06 : pr > 0.06;
-      react[side] = dips || onSteps ? react[side] + dt : 0;
-      botLift[side] = react[side] > 0.16 ? 1 : 0;
-    }
-    const L = (lift.hL + botLift.L * lift.bL) / Math.max(1, lift.nL); const R = (lift.hR + botLift.R * lift.bR) / Math.max(1, lift.nR);
-    S.lift = { L, R };
+    // bots tilt against the lean, a little late, like people
+    botT += (clamp(-S.drift * 1.05, -1, 1) - botT) * Math.min(1, dt * 3.2);
+    const n = hands.hum.length + hands.bots;
+    const hold = n ? (hands.hum.reduce((a, b) => a + b, 0) + botT * hands.bots) / n : 0; S.hold = hold;
     // a damaged cake is a wobbly cake
     const wob = 1 + (100 - cake) / 130;
-    const torque = Math.sin(S.t * 1.7) * 0.5 * wob + Math.sin(S.t * 0.73 + 1) * 0.35 * wob + 2.6 * (L - R) + S.roll * 0.5;
-    S.rollV += (torque - S.rollV * 2.8) * dt; S.roll = clamp(S.roll + S.rollV * dt, -0.9, 0.9);
+    // the lean builds up from wobbles and bumps; what the TV shows is that lean plus how everyone is holding the tray
+    const push = Math.sin(S.t * 1.7) * 0.5 * wob + Math.sin(S.t * 0.73 + 1) * 0.35 * wob + S.roll * 0.6 - S.drift * 0.25;
+    S.rollV += (push - S.rollV * 2.6) * dt; S.drift = clamp(S.drift + S.rollV * dt, -1.1, 1.1);
+    S.roll = clamp(S.drift + hold * 0.95, -0.9, 0.9);
+    S.lift = { L: Math.max(0, -hold), R: Math.max(0, hold) };
     for (const e of EVENTS) if (S.f >= e.f && !S.events.has(e)) { S.events.add(e); ev('say', { s: e.k }); S.rollV += (e.push || (Math.random() < 0.5 ? -1.4 : 1.4)) * wob; act = { e, t: 0, a: E.actors[e.k], side: e.push < 0 ? -1 : 1 }; }
     // the steps: both sides lift together, or the cake takes a bump
-    if (onSteps && !S.stepDone.has(0)) { if (!S.stepWarned) { S.stepWarned = true; ev('say', { s: 'steps' }); } S.stepT = (S.stepT || 0) + dt; if (L >= 0.5 && R >= 0.5) S.stepOk = (S.stepOk || 0) + dt; }
-    if (!onSteps && S.stepT && !S.stepDone.has(0)) { S.stepDone.add(0); if ((S.stepOk || 0) < S.stepT * 0.55) { acc += 6; E.cake.jolt(6); ev('bump'); } else ev('stepsOk'); }
+    // the steps: a bump on every step, left then right
+    if (onSteps) { if (!S.stepWarned) { S.stepWarned = true; ev('say', { s: 'steps' }); } bumpT -= dt; if (bumpT <= 0) { bumpT = 0.55; S.side = -(S.side || 1); S.rollV += S.side * 0.9 * wob; E.cake.jolt(1.5); } }
+    if (!onSteps && S.stepWarned && !S.stepDone.has(0)) { S.stepDone.add(0); ev('stepsOk'); }
     const tilt = Math.abs(S.roll);
     if (tilt > 0.26) { acc += (tilt - 0.2) * 14 * dt * wob; S.warn = 1; } else S.warn = Math.max(0, S.warn - dt * 2);
     S.tiltT = tilt > 0.55 ? S.tiltT + dt : 0;
@@ -99,7 +99,7 @@ export function createEntrance(world, E, opts = {}) {
     E.party.position.set(p.x, p.z > -14 ? 1.2 : onSteps ? clamp((p.z + 22) / 5, 0, 1) * 1.2 : 0, p.z); E.party.rotation.y = Math.atan2(tg.x, tg.z);
     E.tray.rotation.z = -S.roll; E.tray.position.y = 1.5 + Math.abs(Math.sin(S.t * 6)) * 0.05;
     E.cake.g.position.x = clamp(Math.sin(S.roll) * 0.35, -0.3, 0.3);
-    E.waiters[0].position.y = (L ? 0.18 : 0) + Math.abs(Math.sin(S.t * 6)) * 0.06; E.waiters[1].position.y = (R ? 0.18 : 0) + Math.abs(Math.sin(S.t * 6 + 1.5)) * 0.06;
+    E.waiters[0].position.y = clamp(-S.roll, 0, 0.5) * 0.4 + Math.abs(Math.sin(S.t * 6)) * 0.06; E.waiters[1].position.y = clamp(S.roll, 0, 0.5) * 0.4 + Math.abs(Math.sin(S.t * 6 + 1.5)) * 0.06;
     E.cake.step(-S.rollV * 20, Math.sin(S.t * 6) * 4, dt);
     if (act) { act.t += dt; const a = act.a; a.visible = act.t < 3.2; const k = act.e.k; const sd = act.side; a.position.set(p.x + (k === 'toddler' ? lerp(-8, 8, act.t / 3) : sd * lerp(6, 1.8, Math.min(1, act.t / 0.8)) + (act.t > 1 ? sd * (act.t - 1) * 3 : 0)), 1.2 + (k === 'uncle' ? Math.abs(Math.sin(act.t * 9)) * 0.5 : 0), p.z + 1.5); a.rotation.y = act.t * (k === 'uncle' ? 9 : 0); if (act.t > 3.2) act = null; }
     camera(dt, p, tg);

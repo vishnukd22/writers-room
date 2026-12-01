@@ -167,3 +167,12 @@ h2.say { font-family: var(--sign); font-weight: 400; font-size: 2.6em; margin: 0
 /* the jobs and the map vote: Dolly sits low so the stage poster stays readable, and the 3D world behind goes soft */
 body[data-phase=JOBS] #call:not(.big), body[data-phase=MAP] #call:not(.big) { top: auto; bottom: 2.2em; }
 body[data-phase=JOBS] #screen, body[data-phase=MAP] #screen { background: rgba(27, 21, 48, .45); backdrop-filter: blur(6px); }
+
+/* the steering levers, on the speedo */
+.steerbar { position: relative; height: 1.5em; border: .14em solid var(--ink); border-radius: .5em; background: #fff; overflow: hidden; display: flex; justify-content: space-between; align-items: center; padding: 0 .4em; font: 800 .8em var(--ui); }
+.steerbar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: .14em; margin-left: -.07em; background: var(--ink); }
+.steerbar i { position: absolute; top: 0; bottom: 0; }
+.steerbar i.l { right: 50%; background: #4FB6FF; } .steerbar i.r { left: 50%; background: #FFD23F; }
+.steerbar span { position: relative; z-index: 1; }
+.lift .side.wide { width: auto; min-width: 26em; }
+.lift .side.wide .bust { transition: transform .15s linear; }

@@ -9,6 +9,7 @@ const voice = require('./voice');
 const { SAY } = require('./sg-lines');
 
 const SPEED = Number(process.env.WR_SPEED || 1);
+const DOLLY_SPEED = 1.15; // Dolly talks fast when she panics, which is always
 const ms = (s) => Math.max(30, Math.round(s * 1000 * SPEED));
 const uid = () => crypto.randomBytes(6).toString('hex');
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -20,7 +21,7 @@ class Cancelled extends Error {}
 const COLORS = ['#FF4F8B', '#3ED6A0', '#FFD23F', '#4FB6FF', '#C58BFF', '#FF8A3D', '#26C6C6', '#E5484D'];
 const BOT_NAMES = ['Ahmed', 'Bella', 'Carlos', 'Dina', 'Erik', 'Fatima', 'Gopal', 'Hana'];
 const MIN = 2; const MAX = 8;
-const STAGES = 6; // Rush Hour, then five more picked by vote, then the Grand Entrance
+const STAGES = 4; // Rush Hour, then three more picked by vote, then the Grand Entrance: five in all
 const POOL = ['park', 'night', 'jump', 'chase', 'pit', 'dunes'];
 const LIMIT = { rush: 75, park: 60, night: 75, jump: 55, chase: 75, pit: 50, dunes: 70, entrance: 70 };
 const MUSIC = { rush: 'sg-drive1', park: 'sg-drive2', night: 'sg-night', jump: 'sg-drive2', chase: 'sg-chase', pit: 'sg-pit', dunes: 'sg-drive1', entrance: 'sg-entrance' };
@@ -29,15 +30,15 @@ const PIT_TIME = 10;
 // who does what, by how many people are in the car. Each stage the jobs move one seat along.
 const J = (n, ...a) => ({ n, a });
 const ROLES = {
-  2: [J('Driver', 'left', 'right', 'gas', 'brake'), J('Co-pilot', 'nav', 'gear', 'nitro', 'horn', 'lights')],
-  3: [J('Steering', 'left', 'right'), J('Pedals', 'gas', 'brake', 'gear'), J('Co-pilot', 'nav', 'nitro', 'horn', 'lights')],
-  4: [J('Left', 'left'), J('Right', 'right'), J('Pedals', 'gas', 'brake', 'gear'), J('Co-pilot', 'nav', 'nitro', 'horn', 'lights')],
-  5: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas', 'gear'), J('Brake', 'brake', 'horn'), J('Navigator', 'nav', 'nitro', 'lights')],
-  6: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake', 'gear'), J('Horn', 'horn', 'lights'), J('Navigator', 'nav', 'nitro')],
-  7: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake'), J('Gearbox', 'gear', 'nitro'), J('Horn', 'horn', 'lights'), J('Navigator', 'nav')],
-  8: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake'), J('Gearbox', 'gear', 'nitro'), J('Horn', 'horn'), J('Lights', 'lights'), J('Navigator', 'nav')],
+  2: [J('Driver', 'left', 'right', 'gas', 'brake'), J('Co-pilot', 'gear', 'nitro', 'horn')],
+  3: [J('Steering', 'left', 'right'), J('Pedals', 'gas', 'brake', 'gear'), J('Co-pilot', 'nitro', 'horn')],
+  4: [J('Left', 'left'), J('Right', 'right'), J('Pedals', 'gas', 'brake', 'gear'), J('Co-pilot', 'nitro', 'horn')],
+  5: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas', 'gear'), J('Brake', 'brake'), J('Co-pilot', 'nitro', 'horn')],
+  6: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake'), J('Gearbox', 'gear', 'nitro'), J('Horn', 'horn')],
+  7: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake'), J('Gearbox', 'gear'), J('Nitro', 'nitro'), J('Horn', 'horn')],
+  8: [J('Left', 'left'), J('Right', 'right'), J('Gas', 'gas'), J('Brake', 'brake'), J('Gearbox', 'gear'), J('Nitro', 'nitro'), J('Horn', 'horn'), J('Second horn', 'horn')],
 };
-const ATOMS = ['left', 'right', 'gas', 'brake', 'gear', 'nitro', 'horn', 'lights', 'nav'];
+const ATOMS = ['left', 'right', 'gas', 'brake', 'gear', 'nitro', 'horn'];
 const PIT_TASKS = ['tyre', 'fuel', 'wipe', 'jack', 'rose'];
 
 function bustPool() {
@@ -91,7 +92,7 @@ class Shotgun {
 
   // ------------------------------------------------------------ Dolly
   // her lines use ElevenLabs v3, so the [tags] become real emotion
-  prefetch(text, urgent = false) { return voice.get(text, voice.SG(), urgent, false).catch(() => null); }
+  prefetch(text, urgent = false) { return voice.get(text, voice.SG(), urgent, false, DOLLY_SPEED).catch(() => null); }
   estimate(text) { return Math.min(20000, 700 + strip(text).length * 62); }
   async makeCue(text, opts = {}) {
     let audioId = null;
@@ -194,7 +195,7 @@ class Shotgun {
     for (const k of (process.env.SG_FIRST || '').split(',').reverse()) if (pool.includes(k)) { pool.splice(pool.indexOf(k), 1); pool.unshift(k); }
     for (let i = 0; i < STAGES; i++) {
       let key = 'rush';
-      if (i > 0) { const opts = pool.splice(0, 2); key = await this.vote(g, opts); const other = opts.find((k) => k !== key); if (other) pool.push(other); }
+      if (i > 0) { const opts = pool.splice(0, 2); key = await this.vote(g, opts); if (process.env.SG_PICK && opts.includes(process.env.SG_PICK)) key = process.env.SG_PICK; /* testing only */ const other = opts.find((k) => k !== key); if (other) pool.push(other); }
       await this.stage(g, i, key);
       if (this.cake <= 0) break;
     }
@@ -218,11 +219,9 @@ class Shotgun {
     const order = this.order.map((id) => this.P(id)).filter(Boolean);
     this.jobs = []; this.owner = {};
     order.forEach((p, j) => {
-      let r = roles[(j + i) % roles.length];
-      // the Lights job only matters at night; the rest of the time that person watches the map too
-      if (this.stageKey !== 'night' && r.a.length === 1 && r.a[0] === 'lights') r = J('Spotter', 'nav');
+      const r = roles[(j + i) % roles.length];
       this.jobs.push({ pid: p.id, role: r.n, atoms: r.a });
-      for (const a of r.a) if (!this.owner[a] || a === 'nav') this.owner[a] = this.owner[a] || p.id;
+      for (const a of r.a) if (!this.owner[a]) this.owner[a] = p.id;
     });
   }
   async stage(g, i, key) {
@@ -303,7 +302,7 @@ class Shotgun {
   hit(amt, kind) {
     amt = Math.max(0, Math.min(25, Number(amt) || 0)); if (!amt) return;
     this.cake = Math.max(0, this.cake - amt); this.progress();
-    if (kind !== 'late') this.react(kind === 'scratch' ? 'scratch' : kind === 'offroad' ? 'offroad' : kind === 'splash' ? 'splash' : kind === 'police' ? 'caught' : 'hit', 'furious', amt >= 10);
+    if (kind !== 'late') this.react(kind === 'scratch' ? 'scratch' : kind === 'offroad' ? 'offroad' : kind === 'splash' ? 'splash' : kind === 'police' ? 'caught' : kind === 'animal' ? 'animal' : 'hit', 'furious', amt >= 10);
     if (this.cake <= 0) this.check();
     this.sync();
   }
@@ -314,6 +313,7 @@ class Shotgun {
       case 'hit': if (['DRIVE', 'ENTRANCE'].includes(this.phase) && !this.pauseInfo) this.hit(a.amt, a.kind); break;
       case 'done': if (['DRIVE', 'ENTRANCE'].includes(this.phase) && !this.done) { this.done = { fell: !!a.fell, t: a.t }; this.check(); } break;
       case 'pit': if (this.phase === 'DRIVE' && this.stageKey === 'pit' && !this.pit) { this.pit = true; this.check(); } break;
+      case 'pulled': if (this.phase === 'DRIVE' && this.stageKey === 'chase') this.react('pulled', 'furious', true); break;
       case 'track': this.track = { pts: (a.pts || []).slice(0, 400), marks: (a.marks || []).slice(0, 80) }; this.sync(); break;
       case 'pos': this.hooks.blast?.('sg:pos', { x: a.x, z: a.z, h: a.h, p: a.p, cops: a.cops || null, r: a.r ?? null }); this.progress(); break;
       case 'say': if (['nitro', 'uncle', 'waiter', 'toddler', 'steps'].includes(a.k)) this.react(a.k, a.k === 'nitro' ? 'happy' : 'panic', a.k === 'steps'); break;
@@ -343,7 +343,12 @@ class Shotgun {
   // a control press: checked against your job, then straight to the TV
   input(me, a) {
     const k = String(a.k || ''); const v = Number(a.v) || 0;
-    if (this.phase === 'ENTRANCE') { if (k !== 'lift') return {}; this.lift[me.id] = v ? 1 : 0; if (v) this.stats[me.id].lifts++; this.hooks.host?.('sg:in', { p: me.id, k, v: v ? 1 : 0, side: this.sides[me.id] }); return {}; }
+    if (this.phase === 'ENTRANCE') {
+      // everyone holds the tray: each phone sends how far it is tilted, -1 (left) to 1 (right)
+      if (k !== 'tilt') return {}; const t = Math.max(-1, Math.min(1, Math.round(v * 20) / 20));
+      if (Math.abs(t) > 0.3 && Math.abs(this.lift[me.id] || 0) <= 0.3) this.stats[me.id].lifts++;
+      this.lift[me.id] = t; this.hooks.host?.('sg:in', { p: me.id, k, v: t }); return {};
+    }
     if (this.phase !== 'DRIVE') return {};
     const job = this.jobs.find((j) => j.pid === me.id);
     const lean = k === 'lean' && this.stageKey === 'jump';
@@ -365,7 +370,7 @@ class Shotgun {
       game: 'sg', phase: ph, step: d.step || null, code: this.code, endsAt: this.endsAt, now: Date.now(), vipId: this.vip()?.id, test: this.test,
       players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected })),
       cake: Math.round(this.cake * 10) / 10, fx: this.fx, x: {},
-      stage: this.stageKey ? { key: this.stageKey, i: this.si, total: STAGES, title: SAY.title[this.stageKey], sub: SAY.sub[this.stageKey], music: MUSIC[this.stageKey], tok: this.tok, seed: this.seed, go: d.go || null } : null,
+      stage: this.stageKey ? { key: this.stageKey, i: this.si, total: STAGES + 1, title: SAY.title[this.stageKey], sub: SAY.sub[this.stageKey], music: MUSIC[this.stageKey], tok: this.tok, seed: this.seed, go: d.go || null } : null,
       jobs: this.jobs, owner: this.owner, sides: this.sides || null,
     };
     const x = v.x;

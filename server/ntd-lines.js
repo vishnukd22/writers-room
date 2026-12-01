@@ -1,63 +1,48 @@
 'use strict';
 // Supervisor Brenda, on the airport tannoy. Deadpan, bored, never surprised. ElevenLabs v3 tags in [brackets].
-// {name} = a player, {n} = how many, {what} = what they declared, {amt} = an amount like AED 2,000.
+// {name} = a player, {n} = a number, {amt} = an amount like AED 2,000, {kg} = a weight, {what} = what was in a bag.
 const SAY = {
-  welcome: "[flat, bored] Good evening, and welcome to Arrivals. This is Supervisor Brenda. Please have your passports ready. And your lies.",
-  rules: "[deadpan] Here's how this works. Each round, one of you works the customs desk. Everyone else packs a suitcase and tells me what's in it. Pack contraband if you like. If the officer opens your bag and finds it, you pay a fine. If they open an honest bag, they pay you. And yes. Bribes are accepted.",
-  rulesShort: "[sighs] Same as last time. Pack. Declare. Lie, if you must. The officer decides who gets opened.",
-  rulesTwo: "[deadpan] There are only a few of you, so everybody gets two suitcases. Twice the bags. Twice the lies.",
+  welcome: "[flat, bored] Good evening, and welcome to Arrivals. This is Supervisor Brenda. Passports ready. And your lies.",
+  rules: "[deadpan] Simple. Each round, one of you is the customs officer. Everyone else gets a suitcase, and a dodgy offer of contraband. Sneak in as much as you dare. More contraband, more money, and a heavier bag. The officer can only search a few bags. Get through, you keep the cash. Get caught, you pay a fine. And if the officer searches a clean bag, the officer pays you. Bribes are welcome.",
+  rulesShort: '[sighs] Same as before. Pack. Sweat. The officer only gets a few searches.',
   // a new round
   officer: [
-    "[flat] Tonight's customs officer is {name}. Try to look official.",
-    "[flat] {name}, you're on the desk this round. Hat on. Eyes open.",
-    "[bored] Shift change. {name} is your customs officer now. Good luck to all of you.",
+    '[flat] Your customs officer this round is {name}. {n}.',
+    "[flat] {name}, you're on the desk. {n}.",
+    '[bored] Shift change. {name} is the officer now. {n}.',
   ],
+  searches: { 1: 'One search. Make it count.', 2: 'Two searches. Use them wisely.', 3: 'Three searches. Spoilt.' },
   pack: [
-    "[flat] Travellers, pack your bags on your phone. Say what's inside. Whether it's true is your business. For now.",
-    "[flat] Pack your bags, please. Green lane if you've got nothing to declare. Red lane if you're honest and boring.",
+    '[flat] Travellers, check your phones. Your contraband dealer has made you an offer. Pack as much as you dare.',
+    '[flat] Pack your bags. A little contraband never hurt anyone. Except the people who got caught.',
   ],
-  packHurry: ["[flat] Ten seconds. Zip it up.", "[sighs] The belt is moving. Zip your bags."],
-  // the red lane: honest people paying the five percent duty
-  redLane: [
-    "[flat] {name} went through the red lane and paid the duty. How wholesome.",
-    "[bored] {name} declared everything and paid five percent. No drama. Next.",
-  ],
+  packHurry: ['[flat] Ten seconds. Zip it up.', '[sighs] The belt is moving. Zip your bags.'],
+  underdog: '[dry] {name}, you look broke. Your dealer is giving you the good stuff this round.',
   // the desk
-  desk: [
-    "[flat] {name}, to the desk please. Declaring {what}.",
-    "[tannoy voice] Would passenger {name} please approach the customs desk. {name} says: {what}.",
-    "[bored] Next. {name}. Apparently it's {what}.",
-  ],
-  bribe: ["[dry] Oh look. {name} has placed {amt} on the desk. Purely a coincidence, I'm sure.", "[flat] {name} is offering {amt}. I didn't see that. Officially."],
-  bribeUp: ["[dry] And now it's {amt}.", "[flat] {amt}. The price of freedom keeps going up."],
-  sniff: ["[flat] Biscuit. Sniff.", "[bored] Send in Biscuit."],
-  bark: ["[deadpan] Biscuit is barking. Biscuit is never wrong.", "[flat] Woof. That's a yes from Biscuit."],
-  quiet: ["[flat] Biscuit has lost interest. Biscuit wants a snack.", "[bored] Nothing. Biscuit is just happy to be here."],
-  wave: ["[flat] Waved through. Welcome to the country.", "[bored] Off you go. Enjoy your stay."],
-  waveBribe: ["[dry] Waved through. And the officer is {amt} richer. I saw nothing.", "[flat] Cleared. {amt} has changed hands. Lovely."],
-  open: ["[flat] Open the bag, please.", "[bored] The officer would like a look inside.", "[deadpan] Unzip it. Slowly."],
-  honest: [
-    "[sighs] It's all exactly as declared. The officer owes {name} {amt} for the trouble.",
-    "[flat] Completely honest. How disappointing. Pay up, officer. {amt}.",
-  ],
-  caught: [
-    "[flat] Well, well. That is not {what}. Fine: {amt}.",
-    "[deadpan] {name}, that is not what you said. {amt}, please.",
-    "[pleased] Got one. {amt} to the officer.",
-  ],
-  timeout: ["[flat] The officer couldn't decide, so I'll decide. Through you go."],
+  desk: ['[flat] {name}. {kg} kilos.', '[bored] Next. {name}. The scale says {kg} kilos.', '[flat] {name}, on the scale please. {kg} kilos.'],
+  bribe: ['[dry] And {amt} on the desk.', '[flat] Plus {amt} in an envelope. I saw nothing.'],
+  bribeUp: ['[dry] {amt} now.', '[flat] {amt}. Freedom is getting expensive.'],
+  sniff: ['[flat] Biscuit. Sniff.', '[bored] Send in Biscuit.'],
+  bark: ['[deadpan] Biscuit is barking.', '[flat] Woof. Biscuit is interested.'],
+  quiet: ['[flat] Biscuit has lost interest.', '[bored] Nothing. Biscuit just wants a snack.'],
+  search: ['[flat] Flagged for a search. Step aside.', '[deadpan] That bag is getting opened. Wait over there.'],
+  wave: ['[flat] Through you go.', '[bored] Off you go.', '[flat] Cleared. Next.'],
+  timeout: ["[flat] The officer couldn't decide. Through you go."],
+  noSearches: "[dry] No searches left. Everyone else walks through. Lucky them.",
+  // the reveal
+  revealIntro: "[flat] Right. Let's see what everyone was really carrying.",
+  smuggled: ['[sighs] {name} smuggled in {what}. Right past us. {amt}.', '[dry] {name} walked out with {what}. {amt}. Unbelievable.'],
+  smuggledBribe: '[flat] And the officer pockets {amt} for looking the other way.',
+  cleanWave: ['[flat] {name} was clean. Nothing to see.', '[bored] {name}: clean. Boring. Next.'],
+  cleanBribe: '[dry] {name} was clean, and paid a {amt} bribe anyway. Generous.',
+  caught: ['[pleased] {name}, that is {what}. Fine: {amt}.', '[deadpan] Gotcha, {name}. {what}. {amt} to the officer.', '[flat] {what}. In your bag, {name}. {amt}, please.'],
+  wrongly: ['[sighs] Clean. Completely clean. The officer owes {name} {amt}.', "[flat] Nothing in there, officer. That's {amt} to {name} for the trouble."],
   // between rounds
-  scores: ["[flat] Here's who has the most cash. What they actually smuggled, we'll find out at the end.", "[bored] Cash in hand. The goods stay a secret until the awards."],
-  lastRound: "[flat] Final round. Last chance to smuggle something stupid.",
-  // the awards night
-  awardsIntro: "[a little warmer] Ladies and gentlemen, welcome to the Customs Awards Night. First, let's see what really got past us.",
-  smuggled: ["[flat] {name} smuggled in {what}. Right under our noses.", "[dry] Look at that. {name} walked out with {what}."],
-  cleanRecord: "[flat] {name} smuggled nothing at all. A model citizen. How dull.",
-  royalty: "[flat] And the duty free crowns. Most of each kind of goods gets a bonus.",
-  smuggler: "[flat] Smuggler of the Year goes to {name}. We'll be watching you.",
+  scores: ['[flat] The money so far.', '[bored] Cash in hand. Let us see who is winning.'],
+  lastRound: '[flat] Final round. Last chance to smuggle something stupid.',
+  // the end
   winner: "[flat, a hint of respect] And the richest traveller tonight is {name}. Congratulations. Please don't come back.",
-  tie: "[flat] It's a tie. You can share the shame.",
-  // Brenda's moods for her picture on the TV
+  tie: '[flat] It is a tie. You can share the shame.',
 };
 
 module.exports = { SAY };

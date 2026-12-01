@@ -1,4 +1,4 @@
-/* NOTHING TO DECLARE on the phone: your hand, your suitcase, your lies. And the officer's three buttons. */
+/* NOTHING TO DECLARE on the phone: your suitcase, the contraband offer, your bribe. And the officer's buttons. */
 (() => {
   const $ = (q) => document.querySelector(q); const esc = W.esc;
   const socket = io({ transports: ['websocket', 'polling'] }); window.__gnSocket = socket;
@@ -32,7 +32,6 @@
   socket.on('state', (s) => {
     W.syncClock(s.now); P = S; S = s; window.__S = s;
     if (P && (P.phase !== s.phase || P.round !== s.round)) { window.scrollTo(0, 0); main.scrollTop = 0; if (['PACK', 'DESK'].includes(s.phase) && (s.phase === 'PACK' || s.me?.officer || s.me?.atDesk)) buzz([60, 40, 60]); }
-    if (s.phase === 'PACK' && (!P || P.phase !== 'PACK' || P.round !== s.round)) { draft = null; step = 'pick'; }
     render();
   });
   const send = (type, data = {}, cb) => socket.emit('act', { type, ...data }, (r) => { if (r?.error) toast(r.error); cb?.(r || {}); });
@@ -44,127 +43,105 @@
   const P_ = (id) => S.players.find((p) => p.id === id);
   const name = (id) => esc(P_(id)?.name || 'Someone');
   const CAT = (c) => S.cats?.[c] || { name: c, icon: '📦' };
-  const LEGAL = ['perfume', 'sweets', 'tech', 'fashion'];
   const tv = (title, sub = '', ico = '📺') => `<div class="tv"><div class="ico">${ico}</div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const photo = (it) => (it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nophoto');this.remove()">` : '');
-  const card = (it, extra = '', badge = '') => `<div class="card c-${it.cat} ${it.img ? '' : 'nophoto'} ${extra}" data-uid="${it.uid}"><div class="ph">${photo(it)}<span class="ico">${CAT(it.cat).icon}</span>${badge}</div><b>${esc(it.name)}</b><span class="v">${aed(it.value)}</span><span class="k">${CAT(it.cat).icon} ${esc(CAT(it.cat).name)}</span></div>`;
-  const mini = (it, mark = '') => `<div class="mini ${mark}"><span class="mi">${CAT(it.cat).icon}</span><b>${esc(it.name)}</b><span>${aed(it.value)}</span></div>`;
+  const card = (it, extra = '', badge = '') => `<div class="card c-${it.cat} ${it.img ? '' : 'nophoto'} ${extra}" data-uid="${it.uid}"><div class="ph">${photo(it)}<span class="ico">${CAT(it.cat).icon}</span>${badge}</div><b>${esc(it.name)}</b><span class="v">${aed(it.value)}</span></div>`;
+  const mini = (it, mark = '') => `<div class="mini ${mark}"><span class="mi">${CAT(it.cat).icon}</span><b>${esc(it.name)}</b>${it.cat === 'contra' ? `<span>${aed(it.value)}</span>` : ''}</div>`;
+  const placeWord = (n) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][n] || `${n}th`;
 
-  // ---------------------------------------------------------------- packing: kept on the phone until you zip it
-  let draft = null; let cur = 0; let step = 'pick';
-  const maxFor = (lane) => (lane === 'red' ? S.rules.redMax : S.rules.greenMax);
-  function ensureDraft() {
-    const n = S.two ? 2 : 1;
-    if (!draft) { draft = Array.from({ length: n }, () => ({ items: [], lane: 'green', decl: null, bribe: 0 })); cur = 0; }
-    const have = new Set(me().hand.map((h) => h.uid));
-    draft.forEach((b) => { b.items = b.items.filter((u) => have.has(u)); });
-  }
-  const itemOf = (u) => me().hand.find((h) => h.uid === u);
-  const bagOf = (u) => draft.findIndex((b) => b.items.includes(u));
-  function suggestDecl(b) { if (b.decl || b.lane !== 'green') return; const first = b.items.map(itemOf).find((it) => it && it.cat !== 'contra'); if (first) b.decl = first.cat; }
-  function problems(b) {
-    if (!b.items.length) return '';
-    const items = b.items.map(itemOf).filter(Boolean);
-    if (b.lane === 'red' && items.some((it) => it.cat === 'contra')) return 'Contraband can\'t go in the red lane. Take it out, or switch to the green lane.';
-    if (b.items.length > maxFor(b.lane)) return `Too many. The ${b.lane === 'red' ? 'red' : 'green'} lane takes ${maxFor(b.lane)} at most.`;
-    if (b.lane === 'green' && !b.decl) return 'Pick what you\'re declaring.';
-    return '';
+  // ---------------------------------------------------------------- packing: what you take, and the bribe, kept here until you zip
+  let take = []; let bribe = 0; let packRound = -1;
+  function packState() {
+    const m = me(); if (packRound !== S.round) { packRound = S.round; take = [...(m.take || [])]; bribe = m.bribe || 0; }
   }
   let pushT = null;
-  function pushDraft(done = false) {
-    clearTimeout(pushT);
-    const go = () => send('pack', { bags: draft.map((b) => ({ items: b.items, lane: b.lane, decl: b.decl, bribe: b.bribe })), done }, (r) => { if (done && !r.error) buzz([40, 30, 90]); });
-    if (done) go(); else pushT = setTimeout(go, 350);
-  }
-  function bagForm(b, i) {
-    const items = b.items.map(itemOf).filter(Boolean);
-    const lane = `<div class="lanes"><button class="lane green ${b.lane === 'green' ? 'on' : ''}" data-a="lane" data-i="${i}" data-l="green"><b>Nothing to Declare</b><small>Up to ${S.rules.greenMax}. Say what's inside.</small></button><button class="lane red ${b.lane === 'red' ? 'on' : ''}" data-a="lane" data-i="${i}" data-l="red"><b>Goods to Declare</b><small>Pay ${Math.round(S.rules.duty * 100)}% duty. Never searched.</small></button></div>`;
-    const v = items.reduce((s2, it) => s2 + it.value, 0);
-    const decl = b.lane === 'green' ? `<div class="decl"><p class="lbl">I'm declaring ${items.length} ${items.length === 1 ? 'item' : 'items'} of:</p><div class="chips">${LEGAL.map((c) => `<button class="chip ${b.decl === c ? 'on' : ''}" data-a="decl" data-i="${i}" data-c="${c}">${CAT(c).icon} ${esc(CAT(c).name)}</button>`).join('')}</div></div>` : `<div class="decl red"><p class="lbl">Duty to pay: <b>${aed(Math.ceil((v * S.rules.duty) / 10) * 10)}</b></p></div>`;
-    const bribe = b.lane === 'green' ? `<div class="bribe"><p class="lbl">Bribe on the desk <small>(optional, paid only if you're waved through)</small></p><div class="brow"><button class="btn sm" data-a="bribe" data-i="${i}" data-d="-500">-500</button><b>${aed(b.bribe)}</b><button class="btn sm" data-a="bribe" data-i="${i}" data-d="500">+500</button><button class="btn sm" data-a="bribe" data-i="${i}" data-d="0">Clear</button></div></div>` : '';
-    return `<div class="bag"><h3>${S.two ? `Bag ${i + 1}` : 'Your suitcase'}</h3><div class="minis">${items.map((it) => mini(it, b.lane === 'green' && b.decl && it.cat !== b.decl ? 'lie' : '')).join('')}</div>${lane}${decl}${bribe}${problems(b) ? `<p class="warnline">${esc(problems(b))}</p>` : ''}</div>`;
-  }
-  function packScreen() {
-    const m = me(); ensureDraft();
-    if (!draft[0].items.length) step = 'pick';
-    const total = draft.reduce((s2, x) => s2 + (x.lane === 'green' ? x.bribe : 0), 0);
-    if (step === 'pick') {
-      const tabs = S.two ? `<div class="tabs">${draft.map((x, i) => `<button class="tab ${i === cur ? 'on' : ''}" data-a="tab" data-i="${i}">Bag ${i + 1}<small>${x.items.length ? `${x.items.length} packed` : 'empty'}</small></button>`).join('')}</div>` : '';
-      const hand = m.hand.map((it) => { const at = bagOf(it.uid); const badge = at >= 0 ? `<em class="in b${at}">${S.two ? `Bag ${at + 1}` : 'Packed'}</em>` : ''; return card(it, at === cur ? 'sel' : at >= 0 ? 'other' : '', badge + (m.swaps > 0 && at < 0 ? `<button class="swap" data-a="swap" data-uid="${it.uid}" aria-label="Swap ${esc(it.name)} for a new item">↻</button>` : '')); }).join('');
-      const n = draft[0].items.length + (draft[1]?.items.length || 0);
-      return `<div class="pack"><div class="hhead"><h2 class="h">Pack your bag${S.two ? 's' : ''}</h2><span class="sw">${m.swaps ? `↻ swap ${m.swaps} more` : 'No swaps left'}</span></div><p class="sub">Tap items to put them in${S.two ? ' the bag you picked' : ' your suitcase'}. ↻ swaps an item for a new one.</p>${tabs}<div class="hand">${hand}</div>
-        <div class="gn-dock"><button class="btn primary big" data-a="next" ${n ? '' : 'disabled'}>${n ? `Next: pick a lane (${n} packed)` : 'Pack at least one item'}</button></div></div>`;
-    }
-    const prob = draft.map(problems).find(Boolean);
-    const canZip = draft[0].items.length && !prob && total <= Math.max(0, m.cash);
-    const hint = prob ? 'Fix the bag above first.' : total > Math.max(0, m.cash) ? "You can't afford that bribe." : '';
-    return `<div class="pack"><div class="hhead"><h2 class="h">Lanes and lies</h2><button class="btn sm ghost" data-a="back">Back to items</button></div>${draft.map((b, i) => (b.items.length ? bagForm(b, i) : S.two ? `<div class="bag empty"><h3>Bag ${i + 1}</h3><p>Empty. That's allowed.</p></div>` : '')).join('')}
-      <div class="gn-dock">${hint ? `<p class="hint warn">${esc(hint)}</p>` : ''}<button class="btn primary big" data-a="zip" ${canZip ? '' : 'disabled'}>Zip it up</button></div></div>`;
-  }
+  function pushDraft(done = false) { clearTimeout(pushT); const go = () => send('pack', { take, bribe, done }); if (done) go(); else pushT = setTimeout(go, 250); }
 
-  // ---------------------------------------------------------------- the screens
   const R = {
     LOBBY() {
       const m = me(); const n = S.players.length; const bots = S.players.filter((p) => p.bot).length;
       const botbar = `<div class="row2"><button class="btn sm" data-a="addBot" ${n >= 8 ? 'disabled' : ''}>Add a bot</button>${bots ? `<button class="btn sm ghost" data-a="removeBots">Remove bots (${bots})</button>` : ''}</div>`;
       const start = m.vip ? `<button class="btn primary big" data-a="start" ${n < 2 ? 'disabled' : ''}>Open the gates</button><p class="hint">${n < 2 ? 'One more traveller needed. Add a friend or a bot.' : `${n} travellers. Start when everyone is in.`}</p>${botbar}` : `<p class="hint">${name(S.vipId)} starts the game.</p>`;
-      return [`lobby|${n}|${m.vip}|${W.pickKey(S)}`, `<div class="hello" style="--c:${m.color}">${W.bust(m, 'lg')}<h2>Welcome aboard, ${esc(m.name)}</h2><p>Pack a suitcase. Lie to customs. Get rich.</p></div>${W.picker(S, m.id)}${start}`];
+      return [`lobby|${n}|${m.vip}|${W.pickKey(S)}`, `<div class="hello" style="--c:${m.color}">${W.bust(m, 'lg')}<h2>Welcome aboard, ${esc(m.name)}</h2><p>Sneak contraband past customs. Get rich. Or get caught.</p></div>${W.picker(S, m.id)}${start}`];
     },
     INTRO() { return ['intro', tv('Listen to Brenda', 'The rules are on the TV.', '📢')]; },
     ROUND() {
-      if (me().officer) return [`round${S.round}o`, `<div class="role off"><div class="ico">🛂</div><h2>You're the customs officer</h2><p>This round you don't pack. Watch everyone's faces.</p><p>At the desk, wave each bag through or open it. Open an honest bag and you pay them AED ${S.rules.sorry} an item. Catch a liar and they pay you.</p><p>Biscuit can sniff one bag this round. He barks at contraband.</p></div>`];
-      return [`round${S.round}`, tv(`${name(S.officer)} is on the desk`, 'Get ready to pack.', '🧳')];
+      const s = S.searches;
+      if (me().officer) return [`round${S.round}o`, `<div class="role off"><div class="ico">🛂</div><h2>You're the customs officer</h2><p>You don't pack this round. You get <b>${s} ${s === 1 ? 'search' : 'searches'}</b>.</p><p>Catch contraband: they pay you half its value. Search a clean bag: you pay them ${aed(S.rules.comp)}. Every bag you wave through pays you its bribe.</p></div>`];
+      return [`round${S.round}`, `${tv(`${name(S.officer)} is on the desk`, `They only have ${s} ${s === 1 ? 'search' : 'searches'}. Get ready to pack.`, '🧳')}${me().lucky ? '<p class="lucky">🍀 Lucky break: you have the least cash, so your contraband is worth more this round.</p>' : ''}`];
     },
     PACK() {
       const m = me();
-      if (m.officer) return [`pack-off${S.round}`, `<div class="role off"><div class="ico">🛂</div><h2>They're packing</h2><p>You're the officer this round. Who looks nervous?</p><p class="small">Your hand waits for next round.</p></div>`];
-      if (m.packed) { const bags = m.bags || []; return [`packed${S.round}|${bags.length}`, `<div class="zipped"><div class="ico">🧳</div><h2>Zipped</h2>${bags.map((b, i) => `<div class="sum ${b.lane}"><b>${S.two ? `Bag ${i + 1}: ` : ''}${b.lane === 'red' ? 'Goods to Declare' : `Declaring ${esc(b.declText)}`}</b>${b.bribe ? `<span>Bribe on the desk: ${aed(b.bribe)}</span>` : ''}<div class="minis">${(b.items || []).map((it) => mini(it, b.lane === 'green' && it.cat !== b.decl ? 'lie' : '')).join('')}</div></div>`).join('')}<p class="hint">Keep a straight face. Watch the TV.</p></div>`]; }
-      const html = packScreen();
-      return [`pack${S.round}|${m.hand.map((h) => h.uid).join(',')}|${m.swaps}|${m.cash}|${JSON.stringify(draft)}|${cur}|${step}`, html];
+      if (m.officer) return ['pack-off', tv('They are packing', 'Watch their faces. Who looks nervous?', '🛂')];
+      if (m.packed) return [`packed${S.round}`, `${tv('Zipped', 'Act natural. Try not to sweat.', '🤐')}${bagSummary()}`];
+      packState();
+      const offer = m.offer || []; const inBag = offer.filter((it) => take.includes(it.uid)); const value = inBag.reduce((s, it) => s + it.value, 0);
+      const fine = Math.round(inBag.reduce((s, it) => s + (it.base || it.value), 0) * S.rules.fine / 100) * 100;
+      const heavy = ['Light', 'A bit heavy', 'Heavy', 'Very heavy'][inBag.length];
+      const cover = (m.cover || []).map((it) => mini(it)).join('');
+      const offers = offer.map((it) => card(it, take.includes(it.uid) ? 'on' : '', take.includes(it.uid) ? '<em class="in">IN</em>' : '')).join('');
+      const maxB = Math.min(S.rules.bribeMax, Math.max(0, m.cash));
+      const odds = inBag.length ? `<div class="odds"><p class="win">Gets through: <b>+${aed(value)}</b></p><p class="lose">Caught: <b>-${aed(fine)}</b></p></div>` : `<div class="odds"><p class="clean">Clean bag. If they search it anyway, you get <b>+${aed(S.rules.comp)}</b>.</p></div>`;
+      return [`pack${S.round}|${take.join(',')}|${bribe}`, `<div class="pk">
+        <h2 class="h">Your suitcase</h2><p class="sub">Already inside, for cover:</p><div class="cover">${cover}</div>
+        <h2 class="h">${m.lucky ? '🍀 Lucky offer' : 'The dodgy offer'}</h2><p class="sub">Tap to sneak them in. Each one makes your bag heavier on the scale.</p>
+        <div class="offer">${offers}</div>
+        <div class="weigh"><span>Your bag:</span><b>${heavy}</b><i style="--w:${inBag.length / 3}"></i></div>
+        ${odds}
+        <div class="bribe"><p class="lbl">Bribe for the officer <small>(paid only if you're waved through)</small></p><div class="brow"><button class="btn sm" data-a="bribe" data-d="-1000" ${bribe <= 0 ? 'disabled' : ''}>-1,000</button><b>${aed(bribe)}</b><button class="btn sm" data-a="bribe" data-d="1000" ${bribe + 1000 > maxB ? 'disabled' : ''}>+1,000</button><button class="btn sm" data-a="bribe" data-d="5000" ${bribe + 5000 > maxB ? 'disabled' : ''}>+5,000</button></div></div>
+        <button class="btn primary big" data-a="zip">Zip it up</button></div>`];
     },
-    BELT() { return ['belt', tv('On the belt', 'Through the X-ray...', '🛄')]; },
-    RED() { return ['red', tv('The red lane', 'Duty paid. Straight through.', '🟥')]; },
+    BELT() { return [`belt${S.round}`, me().officer ? tv('Bags coming through', 'Get ready at the desk.', '🛄') : `${tv('On the belt', 'Your bag is heading to the desk.', '🛄')}${bagSummary()}`]; },
     DESK() {
-      const m = me(); const b = S.x.bag; if (!b) return ['desk', ''];
-      const step = S.step; const open = ['reveal', 'stamp'].includes(step);
-      const head = `<div class="dhead"><small>At the desk</small><h2>${name(b.pid)}</h2><p class="form">Declaring <b>${esc(b.declText)}</b></p>${b.bribe ? `<p class="env">Bribe on the desk: <b>${aed(b.bribe)}</b></p>` : ''}${b.sniff ? `<p class="dog ${b.sniff}">${b.sniff === 'bark' ? '🐶 Biscuit barked!' : '🐶 Biscuit lost interest.'}</p>` : ''}</div>`;
-      const result = () => {
-        if (step === 'wave') return `<div class="res ok"><h3>Waved through</h3>${b.result?.paid ? `<p>${aed(b.result.paid)} went to ${name(S.officer)}.</p>` : ''}</div>`;
-        if (step === 'open') return '<div class="res"><h3>Opening the bag...</h3></div>';
-        if (open && b.result) return b.result.kind === 'honest' ? `<div class="res sorry"><h3>All as declared</h3><p>${name(S.officer)} pays ${name(b.pid)} ${aed(b.result.comp)}.</p></div>` : `<div class="res bad"><h3>Caught!</h3><p>${name(b.pid)} pays a fine of ${aed(b.result.fine)}.</p></div>`;
-        if (step === 'sniff') return '<div class="res"><h3>Biscuit is sniffing...</h3></div>';
-        return '';
-      };
+      const m = me(); const b = S.x.bag; if (!b) return ['desk-x', tv('Next bag...', '', '🛂')];
+      const step = S.step; const who = name(b.pid);
+      const env = b.bribe ? `<p class="env">✉️ Bribe on the desk: <b>${aed(b.bribe)}</b></p>` : '';
+      const dog = b.sniff ? `<p class="dog ${b.sniff}">${b.sniff === 'bark' ? '🐶 Biscuit barked!' : '🐶 Biscuit lost interest.'}</p>` : step === 'sniff' ? '<p class="dog">🐶 Biscuit is sniffing...</p>' : '';
+      const head = `<div class="dhead"><small>At the desk</small><h2>${who}</h2><p class="kg">⚖️ ${b.kg} kg</p>${env}${dog}</div>`;
+      const stamp = step === 'flagged' ? '<div class="res bad"><h3>Flagged for a search</h3><p>We will see what is inside at the end.</p></div>' : step === 'cleared' || step === 'auto' ? '<div class="res ok"><h3>Waved through</h3></div>' : '';
       if (m.officer) {
-        const can = ['talk', 'sniffed'].includes(step);
-        const buttons = can ? `<div class="decide"><button class="btn wave" data-a="decide" data-w="wave"><b>Wave through</b><small>${b.bribe ? `and take ${aed(b.bribe)}` : 'no questions asked'}</small></button><button class="btn open" data-a="decide" data-w="open"><b>Open the bag</b><small>Liar? They pay you. Honest? You pay them ${aed(S.rules.sorry * b.n)}.</small></button>${m.canSniff ? '<button class="btn dogb" data-a="decide" data-w="sniff"><b>🐶 Send Biscuit</b><small>Once per round. He barks at contraband.</small></button>' : S.x.sniffed ? '<p class="hint">Biscuit has done his sniff this round.</p>' : ''}</div>` : result();
-        return [`desk-o|${b.id}|${step}|${b.bribe}|${m.canSniff}`, `<div class="desk">${head}${buttons}</div>`];
+        const left = S.searchesLeft; const togo = (S.x.queue || []).filter((q) => !q.call).length;
+        const can = step === 'talk' && !b.call;
+        const btns = can ? `<p class="left">${left} ${left === 1 ? 'search' : 'searches'} left, ${togo} ${togo === 1 ? 'bag' : 'bags'} to go</p><div class="decide"><button class="btn red big" data-a="decide" data-w="search" ${left <= 0 ? 'disabled' : ''}>🔍 Search it</button><button class="btn green big" data-a="decide" data-w="wave">✅ Wave through</button>${m.canSniff ? '<button class="btn" data-a="decide" data-w="sniff">🐶 Send in Biscuit <small>(once per round)</small></button>' : ''}</div><p class="hint">Ask questions. Watch their face. Light bags are usually clean, but not always.</p>` : '';
+        return [`desk-o|${b.id}|${step}|${b.bribe}|${b.sniff}|${m.canSniff}|${left}`, `<div class="desk">${head}${stamp || btns}</div>`];
       }
-      if (m.atDesk && m.atDesk.id === b.id) {
-        const mine = m.atDesk;
-        const raise = ['intro', 'talk', 'sniff', 'sniffed'].includes(step) ? `<div class="raise"><p class="lbl">Raise the bribe (you have ${aed(m.cash)})</p><div class="brow">${[100, 500, 1000].map((d) => `<button class="btn sm" data-a="raise" data-d="${d}" ${m.cash < b.bribe + d ? 'disabled' : ''}>+${d.toLocaleString('en-US')}</button>`).join('')}</div><p class="small">Only paid if you're waved through.</p></div>` : '';
-        return [`desk-me|${b.id}|${step}|${b.bribe}|${m.cash}`, `<div class="desk">${head}<div class="mine"><p class="lbl">What's really inside (only you can see this)</p><div class="minis">${(mine.items || []).map((it) => mini(it, it.cat !== b.decl ? 'lie' : '')).join('')}</div></div>${raise}${result() || '<p class="hint">Look innocent. Talk them out of it.</p>'}</div>`];
+      if (m.atDesk) {
+        const maxB = Math.min(S.rules.bribeMax, Math.max(0, m.cash));
+        const raise = step === 'talk' ? `<div class="raise"><p class="lbl">Sweeten the deal?</p><div class="brow">${[1000, 2000, 5000].map((d) => `<button class="btn sm" data-a="raise" data-d="${d}" ${b.bribe + d > maxB ? 'disabled' : ''}>+${d.toLocaleString('en-US')}</button>`).join('')}</div><p class="hint">Only paid if you're waved through.</p></div>` : '';
+        return [`desk-me|${b.id}|${step}|${b.bribe}|${b.sniff}`, `<div class="desk">${head}${stamp || `<div class="res"><h3>You're at the desk</h3><p>Act natural. Answer the questions. Don't look at the bag.</p></div>`}${raise}${bagSummary()}</div>`];
       }
-      return [`desk|${b.id}|${step}|${b.bribe}`, `<div class="desk">${head}${result() || `<div class="res"><h3>Shout!</h3><p>Tell ${name(S.officer)} what you think is in there.</p></div>`}</div>`];
+      return [`desk|${b.id}|${step}|${b.bribe}|${b.sniff}`, `<div class="desk">${head}${stamp || `<div class="res"><h3>Heckle!</h3><p>Help ${name(S.officer)} decide. Or lead them astray.</p></div>`}</div>`];
+    },
+    REVEAL() {
+      const b = S.x.bag; if (!b) return ['rev-intro', tv('The reveal', 'Every bag gets opened now.', '🔦')];
+      const mine = b.pid === me().id; const off = me().officer; const r = b.result || {};
+      const words = { smuggled: ['Smuggled!', `${name(b.pid)} keeps ${aed(b.value)}`], caught: ['Caught!', `${name(b.pid)} pays ${aed(r.fine)} to ${name(S.officer)}`], wrongly: ['Wrongly accused', `${name(S.officer)} pays ${name(b.pid)} ${aed(r.comp)}`], clean: ['Clean', r.paid ? `Bribe paid: ${aed(r.paid)}` : 'Nothing to see'] }[r.kind] || ['', ''];
+      const cls = { smuggled: 'ok', caught: 'bad', wrongly: 'sorry', clean: '' }[r.kind] || '';
+      const items = (b.take || []).map((it) => mini(it, 'contra')).join('') || '<p class="hint">No contraband.</p>';
+      return [`rev|${b.id}`, `<div class="rev ${mine ? 'mine' : ''}"><small>${mine ? 'Your bag' : `${name(b.pid)}'s bag`}${off ? ' (you were the officer)' : ''}</small><div class="res ${cls}"><h3>${words[0]}</h3><p>${words[1]}</p></div><div class="minis">${items}</div></div>`];
     },
     SCORES() {
-      const ranked = [...S.players].sort((a, b) => b.cash - a.cash); const i = ranked.findIndex((p) => p.id === me().id);
-      return [`scores${S.round}`, `<div class="tv"><div class="ico">💵</div><h2>${aed(me().cash)}</h2><p>You're ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][i]} on cash. Your goods stay secret until the awards.</p></div>`];
+      const m = me(); const ranked = [...S.players].sort((a, b) => b.cash - a.cash); const place = ranked.findIndex((p) => p.id === m.id) + 1;
+      const d = S.players.find((p) => p.id === m.id)?.delta || 0;
+      return [`scores${S.round}`, `<div class="score"><div class="ico">${place === 1 ? '👑' : '💰'}</div><h2>${aed(m.cash)}</h2><p class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${aed(d)} this round</p><p>You're ${placeWord(place)} of ${ranked.length}.</p>${S.x.last ? '' : '<p class="hint">Next round coming up.</p>'}</div>`];
     },
-    AWARDS() { return [`awards${S.x.step}${S.x.who || ''}`, tv('Customs Awards Night', S.x.who === me().id ? "Everyone's looking at your suitcase." : 'Watch the TV.', '🏆')]; },
     END() {
-      const m = me(); const t = S.x.totals?.[m.id]; const place = S.x.ranked.indexOf(m.id) + 1;
-      const haul = (S.x.hauls?.[m.id] || []).map((it) => mini(it)).join('');
+      const m = me(); const place = S.x.ranked.indexOf(m.id) + 1;
       const vip = m.vip ? '<div class="row2"><button class="btn primary" data-a="again">Play again</button><button class="btn" data-a="menu">Pick another game</button></div>' : `<p class="hint">${name(S.vipId)} picks what's next.</p>`;
-      return [`end|${m.vip}`, `<div class="end"><div class="ico">${place === 1 ? '🏆' : '🧳'}</div><h2>${place === 1 ? 'You win!' : `You came ${['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][place]}`}</h2>${t ? `<div class="tot"><p><span>Cash</span><b>${aed(t.cash)}</b></p><p><span>Goods</span><b>${aed(t.goods)}</b></p><p><span>Bonuses</span><b>${aed(t.bonus)}</b></p><p class="all"><span>Total</span><b>${aed(t.total)}</b></p></div>` : ''}${haul ? `<p class="lbl">Your best goods</p><div class="minis">${haul}</div>` : ''}${vip}</div>`];
+      return [`end|${m.vip}`, `<div class="end"><div class="ico">${place === 1 ? '🏆' : '🧳'}</div><h2>${place === 1 ? 'You win!' : `You came ${placeWord(place)}`}</h2><div class="tot"><p><span>Final cash</span><b>${aed(m.cash)}</b></p></div>${vip}</div>`];
     },
   };
+  function bagSummary() {
+    const m = me(); const b = m.bag; const items = b ? b.take : (m.offer || []).filter((it) => (m.take || []).includes(it.uid));
+    if (!items) return '';
+    return `<div class="mybag"><small>In your bag</small>${items.length ? items.map((it) => mini(it, 'contra')).join('') : '<p>Nothing dodgy. Clean as a whistle.</p>'}${b?.bribe ? `<p class="env">✉️ Bribe: <b>${aed(b.bribe)}</b></p>` : ''}</div>`;
+  }
 
   // ---------------------------------------------------------------- top bar and drawing
   function topHtml() {
     const m = me();
-    const tag = m.officer && !['LOBBY', 'END', 'AWARDS'].includes(S.phase) ? '<span class="tag off">🛂 Officer</span>' : '';
-    const cash = S.phase !== 'LOBBY' ? `<span class="cash">${aed(m.cash)}</span>` : '';
+    const tag = m.officer && !['LOBBY', 'END'].includes(S.phase) ? '<span class="tag off">🛂 Officer</span>' : '';
+    const cash = S.phase !== 'LOBBY' ? `<span class="cash ${m.cash < 0 ? 'neg' : ''}">${aed(m.cash)}</span>` : '';
     return `<div class="who" style="--c:${m.color}">${W.bust(m, 'sm')}<b>${esc(m.name)}</b></div>${tag}${cash}`;
   }
   function render() {
@@ -174,37 +151,20 @@
     const [key, html] = (R[S.phase] || (() => ['x', '']))();
     if (key !== screenKey) {
       // while packing, redraws keep your place on the screen
-      const keep = key.startsWith(`pack${S.round}|`) && screenKey && screenKey.startsWith(`pack${S.round}|`); const y = main.scrollTop; const hy = main.querySelector('.hand')?.scrollTop || 0;
+      const keep = key.startsWith(`pack${S.round}|`) && screenKey && screenKey.startsWith(`pack${S.round}|`); const y = main.scrollTop;
       screenKey = key; main.innerHTML = html;
-      if (keep) { main.scrollTop = y; const h = main.querySelector('.hand'); if (h) h.scrollTop = hy; } else { main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); }
+      if (keep) main.scrollTop = y; else { main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); }
     }
   }
   main.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-a]');
-    const c = !b && e.target.closest('.card[data-uid]');
-    if (c && S.phase === 'PACK' && draft && step === 'pick' && !me().packed && !me().officer) {
-      const u = c.dataset.uid; const at = bagOf(u); const bag = draft[cur];
-      if (at === cur) bag.items = bag.items.filter((x) => x !== u);
-      else {
-        if (bag.items.length >= S.rules.redMax) { toast(`A suitcase holds ${S.rules.redMax} items at most.`); return; }
-        if (at >= 0) draft[at].items = draft[at].items.filter((x) => x !== u);
-        bag.items.push(u); suggestDecl(bag);
-      }
-      buzz(10); render(); pushDraft(); return;
-    }
-    if (!b) return; const a = b.dataset.a;
+    const c = e.target.closest('.offer .card[data-uid]');
+    if (c && S.phase === 'PACK' && !me().packed && !me().officer) { const u = c.dataset.uid; take = take.includes(u) ? take.filter((x) => x !== u) : [...take, u]; buzz(take.includes(u) ? [10, 30, 10] : 10); render(); pushDraft(); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
     if (a === 'start') send('start'); if (a === 'again') send('again'); if (a === 'menu') send('menu');
     if (a === 'addBot') send('addBot'); if (a === 'removeBots') send('removeBots');
     if (a === 'bust') { send('bust', { n: Number(b.dataset.n) }); buzz(10); }
-    if (a === 'tab') { cur = Number(b.dataset.i); render(); }
-    if (a === 'next') { draft.forEach(suggestDecl); step = 'declare'; main.scrollTop = 0; render(); }
-    if (a === 'back') { step = 'pick'; main.scrollTop = 0; render(); }
-    if (a === 'swap') { e.stopPropagation(); buzz(15); send('swap', { uid: b.dataset.uid }); }
-    const bi = Number(b.dataset.i || 0);
-    if (a === 'lane') { draft[bi].lane = b.dataset.l; if (b.dataset.l === 'red') { draft[bi].bribe = 0; } else suggestDecl(draft[bi]); render(); pushDraft(); }
-    if (a === 'decl') { draft[bi].decl = b.dataset.c; render(); pushDraft(); }
-    if (a === 'bribe') { const d = Number(b.dataset.d); const bag = draft[bi]; bag.bribe = d === 0 ? 0 : Math.max(0, Math.min(Math.max(0, me().cash), bag.bribe + d)); render(); pushDraft(); }
-    if (a === 'zip') pushDraft(true);
+    if (a === 'bribe') { const d = Number(b.dataset.d); const maxB = Math.min(S.rules.bribeMax, Math.max(0, me().cash)); bribe = Math.max(0, Math.min(maxB, bribe + d)); buzz(10); render(); pushDraft(); }
+    if (a === 'zip') { buzz([40, 30, 40]); pushDraft(true); }
     if (a === 'raise') { buzz(20); send('bribe', { amt: (S.x.bag?.bribe || 0) + Number(b.dataset.d) }); }
     if (a === 'decide') { buzz([30, 20, 30]); send('decide', { what: b.dataset.w }); }
   });

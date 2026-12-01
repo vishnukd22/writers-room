@@ -22,7 +22,7 @@ export function createDrive(world, st, car, opts = {}) {
   const a0 = tr.at(st.startS);
   const L0 = key === 'park' ? 0.5 : LANE;
   const S = { x: a0.p.x + a0.r.x * L0, z: a0.p.z + a0.r.z * L0, h: a0.head, y: 0, v: 0, steerS: 0, yawRate: 0, vy: 0, air: false, roll: 0, rollV: 0,
-    gear: 'D', nitro: 3, nitroT: 0, lights: false, battery: 100, s: st.startS, lat: LANE, off: false, done: false, pit: false, t: 0, hold: 0, splashT: 0, finishT: 0, crash: 0, bumpT: 0, horned: 0 };
+    gear: 'D', nitro: 3, nitroT: 0, lights: key === 'night', battery: 100, s: st.startS, lat: LANE, off: false, done: false, pit: false, t: 0, hold: 0, splashT: 0, finishT: 0, crash: 0, bumpT: 0, horned: 0 };
   const out = { hits: [], events: [] };
   let acc = 0; let accKind = 'hit'; let accT = 0; const cool = {};
   const hit = (amt, kind, cd = 0.35) => { if (cool[kind] && S.t - cool[kind] < cd) return; cool[kind] = S.t; acc += amt; if (amt >= 1.5 || kind !== 'offroad') accKind = kind; };
@@ -45,13 +45,25 @@ export function createDrive(world, st, car, opts = {}) {
     if (staticBlock(1, n.s, n.s + look)) lane = -1;
     else if (key !== 'dunes' && slowCar(1, n.s, n.s + look) && !oncoming(n.s - 5, n.s + 110) && !staticBlock(-1, n.s, n.s + look)) lane = -1;
     if (S.lat < 0 && slowCar(1, n.s - 6, n.s + 4)) lane = -1; // finish the overtake first
+    let abort = false;
+    if (lane === -1 && !staticBlock(1, n.s, n.s + look) && oncoming(n.s, n.s + 55)) { lane = 1; abort = true; } // something coming: duck back in behind
     let latT = LANE * lane; let vT = 25;
     // follow whatever is in front in this lane
     for (const d of st.dyn) { if (d.kind !== 'car' || d.v < 0 || Math.min(Math.abs((d.lat ?? d.lane) - latT), Math.abs((d.lat ?? d.lane) - S.lat)) > 2.2) continue; const gap = d.s - n.s; if (gap > 0 && gap < 45) vT = Math.min(vT, Math.max(0, (d.v > 0 ? d.v : 0) + Math.sqrt(2 * 9 * Math.max(0, gap - 7.5)) - 1)); }
     const kA = (() => { let m = 0; for (let x = 0; x < 26; x += 3) m = Math.max(m, Math.abs(tr.at(n.s + x).k)); return m; })();
     vT = Math.min(vT, Math.sqrt(26 / Math.max(kA, 1e-4)));
     if (key === 'dunes') vT = Math.min(vT, 14);
-    if (key === 'night') vT = Math.min(vT, S.lights ? 19 : 12);
+    if (abort) vT = Math.min(vT, Math.max(0, S.v - 6));
+    if (key === 'night') {
+      vT = Math.min(vT, 19);
+      // the animals: honk at the ones near the road, and stop for any that freeze in front of us
+      for (const d of st.dyn) {
+        if (d.kind !== 'animal' || d.state === 'flee' || d.state === 'gone') continue;
+        const gap = d.s - n.s; const onRoad = Math.abs(d.lat) < W / 2 + 1;
+        if (gap > 16 && gap < 42 && Math.abs(d.lat) < W / 2 + 3) o.horn = true;
+        if (onRoad && gap > 0 && gap < 30) vT = Math.min(vT, Math.max(0, (gap - 7) * 0.9));
+      }
+    }
     if (key === 'park') {
       const slot = sp.slot; const along = n.s - slot.s;
       if (parkPhase === 0) { latT = 0.5; vT = Math.min(vT, clamp((slot.s + 8 - n.s) * 0.6, 0, 9)); if (along > 6 && Math.abs(S.v) < 0.6) parkPhase = 1; }
@@ -66,14 +78,13 @@ export function createDrive(world, st, car, opts = {}) {
     let want = Math.atan2(tp.x - S.x, tp.z - S.z); if (rev) want = wrapA(want + Math.PI);
     let diff = wrapA(want - S.h); if (rev) diff = -diff;
     if (key === 'park' && parkPhase >= 2) { const hd = wrapA(la.head - S.h); diff = clamp((n.lat - latT) * 0.9 + hd * -1.6, -1, 1); if (Math.abs(n.s - sp.slot.s) < 3) diff = clamp(-hd * 3, -1, 1); }
-    const dz = key === 'dunes' ? 0.08 : 0.06; if (diff > dz) o.left = 1; else if (diff < -dz) o.right = 1;
+    const sg = clamp(diff * (key === 'dunes' ? 3.2 : 4.5), -1, 1); if (sg > 0.02) o.left = sg; else if (sg < -0.02) o.right = -sg; // a smooth hand on the wheel
     const sv = S.gear === 'R' ? -S.v : S.v; const tv = Math.abs(vT);
     if ((key === 'park' && parkPhase >= 2) ? sv < tv - 0.2 : sv < tv - 1) o.gas = 1; else if (sv > tv + (key === 'park' ? 0.3 : 3)) o.brake = 1;
     if (vT === 0 && Math.abs(S.v) > 0.05) { o.gas = 0; o.brake = 1; }
     if (key !== 'park' && S.gear === 'R') o.gear = 'D';
     if (key !== 'park' && key !== 'pit' && key !== 'jump' && kA < 0.006 && S.v > 18 && S.nitro > 0 && S.nitroT <= 0 && Math.random() < 0.004) o.nitro = true;
     if (st.dyn.some((d) => d.kind === 'car' && d.lane > 0 && d.s - n.s > 16 && d.s - n.s < 30 && !d.pull)) o.horn = true;
-    if (key === 'night') o.lights = S.battery > 35 ? true : S.battery < 6 ? false : null;
     if (S.air) o.lean = clamp(S.roll * 2.6 + S.rollV * 0.6, -1, 1);
     return o;
   }
@@ -85,26 +96,24 @@ export function createDrive(world, st, car, opts = {}) {
     S.t += dt;
     const ap = auto(dt);
     // each control comes from its owner's phone, or from the autopilot if a bot (or nobody) has it
-    const c = {}; for (const k of ['left', 'right', 'gas', 'brake']) c[k] = mask[k] ? ap[k] : human[k] ? 1 : 0;
+    const c = {}; for (const k of ['left', 'right', 'gas', 'brake']) c[k] = mask[k] ? ap[k] : clamp(Number(human[k]) || 0, 0, 1);
     if (mask.gear && ap.gear && ap.gear !== S.gear) human.edges.gear = true;
     if (mask.nitro && ap.nitro) human.edges.nitro = true;
     if (mask.horn && ap.horn && S.t - S.horned > 2.5) human.edges.horn = true;
-    if (mask.lights && ap.lights != null && ap.lights !== S.lights) human.edges.lights = true;
+    if (S.pullT > 0) { S.pullT -= dt; c.gas = 0; c.brake = 1; c.left = 0; c.right = 0; human.edges.nitro = false; } // pulled over: the police make you stop
     S.ctl = c;
     const lean = (mask.lean ? ap.lean : 0) + (human.lean || 0);
     if (human.edges.gear) { S.gear = S.gear === 'D' ? 'R' : 'D'; ev('gear', { g: S.gear }); }
     if (human.edges.nitro && S.nitro > 0 && S.nitroT <= 0 && S.gear === 'D') { S.nitro--; S.nitroT = 1.6; ev('nitro'); }
-    if (human.edges.horn) { S.horned = S.t; ev('horn'); for (const d of st.dyn) if (d.kind === 'car' && d.lane > 0 && d.s - S.s > 0 && d.s - S.s < 32) d.pull = 3.2; }
-    if (human.edges.lights) { S.lights = !S.lights && S.battery > 3; ev('lights', { on: S.lights }); }
+    if (human.edges.horn) { S.horned = S.t; ev('horn'); for (const d of st.dyn) { if (d.kind === 'car' && d.lane > 0 && d.s - S.s > 0 && d.s - S.s < 32) d.pull = 3.2; if (d.kind === 'animal' && d.state !== 'gone' && d.s - S.s > -4 && d.s - S.s < 48 && d.state !== 'flee') { d.state = 'flee'; d.fleeLat = (d.lat === 0 ? 1 : Math.sign(d.lat)) * (W / 2 + 10); ev('scared', { type: d.type }); } } }
     human.edges = {};
-    // the night: the lights eat the battery
-    if (key === 'night') { if (S.lights) { S.battery = Math.max(0, S.battery - 7.5 * dt); if (S.battery <= 0) { S.lights = false; ev('lights', { on: false, flat: true }); } } else S.battery = Math.min(100, S.battery + 5 * dt); }
     // steering (the sand delays it)
     let steer = c.left - c.right;
     if (key === 'dunes') { // only people feel the sand lag; the autopilot already allows for it
       const hs = (mask.left ? 0 : c.left) - (mask.right ? 0 : c.right); const bs = steer - hs;
       steerBuf.push({ t: S.t, s: hs }); let d = steerBuf.delayed ?? 0; while (steerBuf.length && steerBuf[0].t <= S.t - 0.35) d = steerBuf.shift().s; steerBuf.delayed = d; steer = clamp(d + bs, -1, 1); }
-    S.steerS += (steer - S.steerS) * Math.min(1, dt * (key === 'dunes' ? 4 : 7));
+    const rate = (key === 'dunes' ? 2.2 : 3.2) * (Math.abs(steer) < Math.abs(S.steerS) ? 1.4 : 1); // full lock in about a third of a second, back to centre a little quicker
+    S.steerS += clamp(steer - S.steerS, -rate * dt, rate * dt);
     // engine and brakes
     const n0 = tr.nearest(S.x, S.z, S.s); S.off = Math.abs(n0.lat) > W / 2 + 0.6;
     const nitroOn = S.nitroT > 0; S.nitroT = Math.max(0, S.nitroT - dt);
@@ -117,7 +126,8 @@ export function createDrive(world, st, car, opts = {}) {
       if (S.off && Math.abs(S.v) > 8) { hit(1.2 * dt * 10, 'offroad', 0.9); if (Math.random() < 0.3) world.emit({ p: new THREE.Vector3(S.x, S.y + 0.3, S.z), v: new THREE.Vector3((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2), life: 0.9, s0: 0.4, s1: 1.8, color: key === 'dunes' ? 0xE8C690 : 0x9BC27A, alpha: 0.5 }); }
       // turning
       const grip = key === 'dunes' ? 0.8 : 1;
-      S.yawRate = S.steerS * 2.0 * clamp(Math.abs(S.v) / 6, 0, 1) * (1 - 0.32 * Math.min(1, Math.abs(S.v) / 30)) * Math.sign(S.v || 1) * grip;
+      const yawT = S.steerS * 1.75 * clamp(Math.abs(S.v) / 6, 0, 1) * (1 - 0.42 * Math.min(1, Math.abs(S.v) / 30)) * Math.sign(S.v || 1) * grip;
+      S.yawRate += (yawT - S.yawRate) * Math.min(1, dt * 9); // the body follows the wheels, a moment later
       S.h += S.yawRate * dt;
     }
     S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt;
@@ -184,6 +194,11 @@ export function createDrive(world, st, car, opts = {}) {
       }
       for (const o of st.dyn) {
         if (o.kind === 'cone') { if (o.hit) continue; const dx = cx - o.x; const dz = cz - o.z; if (dx * dx + dz * dz < (rad + o.r) ** 2) { o.hit = true; const ff = fwd(); o.v.copy(ff).multiplyScalar(Math.abs(S.v) * 0.7 + 4).add(new THREE.Vector3((Math.random() - 0.5) * 5, 4 + Math.random() * 4, (Math.random() - 0.5) * 5)); o.w.set(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5); hit(1.2, 'hit', 0.2); ev('cone'); } continue; }
+        if (o.kind === 'animal') {
+          if (o.state === 'gone' || o.bonk > 0) continue; const ax = cx - o.x; const az = cz - o.z;
+          if (ax * ax + az * az < (rad + o.r) ** 2) { const imp = Math.abs(S.v); o.bonk = 1; o.state = 'flee'; o.fleeLat = (o.lat === 0 ? 1 : Math.sign(o.lat)) * (W / 2 + 12); if (imp > 3) { hit(clamp(imp * 0.55, 2, 10), 'animal', 0.5); crash(cx, cz, imp * 0.6); S.v *= 0.45; } ev('bonk', { type: o.type }); }
+          continue;
+        }
         if (o.kind !== 'car') continue;
         const dx = cx - o.x; const dz = cz - o.z; const d = Math.hypot(dx, dz); const min = rad + o.r;
         if (d >= min || d < 1e-4) continue;
@@ -204,35 +219,72 @@ export function createDrive(world, st, car, opts = {}) {
   }
 
   // traffic, flying cones and the police
+  function stepAnimal(o, dt) {
+    if (o.state === 'gone') return;
+    o.bonk = Math.max(0, (o.bonk || 0) - dt);
+    const gap = o.s - S.s; let moving = false;
+    if (o.state === 'flee') {
+      const sp = o.type === 'goat' ? 6 : 4.5; const dl = o.fleeLat - o.lat;
+      o.lat += Math.sign(dl) * Math.min(Math.abs(dl), sp * dt); moving = true; o.face = Math.sign(dl);
+      if (Math.abs(dl) < 0.2 || gap < -30) o.state = 'gone';
+    } else if (o.state === 'freeze') {
+      o.freezeT -= dt; if (o.freezeT <= 0 || gap < -3) o.state = 'wander';
+    } else {
+      // stops dead in the road if the car gets close (headlights!), otherwise ambles across and back
+      if (gap > 0 && gap < 15 && Math.abs(o.lat) < W / 2 + 0.5 && !o.froze) { o.state = 'freeze'; o.freezeT = 2.8; o.froze = true; ev('freeze', { type: o.type }); }
+      else if (o.rest > 0) o.rest -= dt;
+      else { const dl = o.target - o.lat; o.lat += Math.sign(dl) * Math.min(Math.abs(dl), o.speed * dt); moving = true; o.face = Math.sign(dl); if (Math.abs(dl) < 0.05) { o.target = -o.target; o.rest = 1.5 + Math.random() * 2.5; } }
+    }
+    const b = tr.at(o.s); o.x = b.p.x + b.r.x * o.lat; o.z = b.p.z + b.r.z * o.lat;
+    o.g.position.set(o.x, 0, o.z); o.g.rotation.y = b.head + (o.face >= 0 ? -Math.PI / 2 : Math.PI / 2) + (o.bonk > 0 ? Math.sin(S.t * 40) * 0.4 : 0);
+    o.walk = (o.walk || 0) + (moving ? dt * (o.state === 'flee' ? 14 : 6) : 0);
+    o.legs.forEach((l, i) => { l.rotation.x = moving ? Math.sin(o.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0; });
+    if (o.head) o.head.rotation.x = o.state === 'freeze' ? -0.35 : Math.sin(o.walk * 0.5) * 0.08;
+  }
   function stepDyn(dt) {
     for (const o of st.dyn) {
       if (o.kind === 'cone') { if (!o.hit) continue; o.v.y -= 22 * dt; o.g.position.addScaledVector(o.v, dt); o.g.rotation.x += o.w.x * dt; o.g.rotation.z += o.w.z * dt; if (o.g.position.y < 0) { o.g.position.y = 0; o.v.multiplyScalar(0.45); o.v.y = Math.abs(o.v.y) * 0.4; o.w.multiplyScalar(0.6); } o.x = o.g.position.x; o.z = o.g.position.z; continue; }
+      if (o.kind === 'animal') { stepAnimal(o, dt); continue; }
       if (o.kind !== 'car') continue;
       o.pull = Math.max(0, (o.pull || 0) - dt);
       const out = o.lat != null && o.lat > W / 2 + 0.8; const want = o.pull > 0 ? (o.lane > 0 && out ? 3 : Math.abs(o.v0) * 0.8) : Math.abs(o.v0);
-      const sp0 = Math.abs(o.v); o.v = Math.sign(o.v0) * (sp0 + clamp(want - sp0, -10 * dt, 4 * dt));
+      let want2 = want; if (o.v0 > 0 && Math.abs((o.lat ?? o.lane) - S.lat) < 2.2 && S.s - o.s > 0 && S.s - o.s < 14) want2 = Math.min(want, Math.max(0, S.v - 1)); // don't drive into the back of us
+      const sp0 = Math.abs(o.v); o.v = Math.sign(o.v0) * (sp0 + clamp(want2 - sp0, -12 * dt, 4 * dt));
       o.s += o.v * dt;
-      const dodge = o.lane < 0 && S.lat < 1.2 && o.s - S.s > -4 && o.s - S.s < 40 ? -1.3 : 0; const latT = o.pull > 0 && o.lane > 0 ? W / 2 + 1.7 : o.lane + dodge; o.lat = o.lat == null ? o.lane : lerp(o.lat, latT, Math.min(1, dt * 2));
+      const dodge = o.lane < 0 && S.lat < 1.2 && o.s - S.s > -4 && o.s - S.s < 40 ? (key === 'chase' ? -2.1 : -1.3) : 0; // oncoming cars swerve for us (harder in the chase)
+      const blockAhead = (sp.blocks || []).some((b) => Math.sign(b.lane) === Math.sign(o.lane) && (o.v > 0 ? b.s - o.s > -6 && b.s - o.s < 22 : o.s - b.s > -6 && o.s - b.s < 22));
+      const latT = o.pull > 0 && o.lane > 0 ? W / 2 + 1.7 : blockAhead ? -o.lane * 0.35 : o.lane + dodge; o.lat = o.lat == null ? o.lane : lerp(o.lat, latT, Math.min(1, dt * 2));
       if (o.s < 1 || o.s > tr.L - 1) { o.g.visible = false; o.x = 1e6; o.z = 1e6; continue; }
       const b = tr.at(o.s); o.x = b.p.x + b.r.x * o.lat; o.z = b.p.z + b.r.z * o.lat; o.g.visible = true;
       o.g.position.set(o.x, (st.hfn ? st.hfn(o.x, o.z) : 0) + 0.02, o.z); o.g.rotation.y = b.head + (o.v < 0 ? Math.PI : 0) + (o.pull > 0 && o.lane > 0 ? 0.18 : 0);
     }
-    // the police: they join the chase, close in, and ram you
+    // the police: they join the chase, one tries to get alongside, the others sit on your bumper.
+    // Stay boxed in for two seconds and you are pulled over.
     if (sp.cops) {
-      const flash = Math.floor(S.t * 7) % 2;
-      for (const c of sp.cops) {
-        if (!c.active) { if (S.s >= c.joinAt) { c.active = true; c.s = Math.max(1, S.s - 38); c.v = Math.max(10, S.v); c.lat = LANE; c.g.visible = true; ev('cop'); } else continue; }
-        const gap = S.s - c.s; const vT = clamp(S.v + (gap - 5) * 0.7, 0, 30);
-        c.v += clamp(vT - c.v, -18 * dt, 14 * dt); c.s += c.v * dt;
-        // dodge the roadblocks, then come for the car
-        let lt = clamp(S.lat, -LANE, LANE); for (const b of sp.blocks || []) if (b.s - c.s > 0 && b.s - c.s < 18) lt = -b.lane * LANE;
-        c.lat = lerp(c.lat, lt, Math.min(1, dt * 1.6));
+      const flash = Math.floor(S.t * 7) % 2; let near = false;
+      sp.cops.forEach((c, ci) => {
+        if (!c.active) { if (S.s >= c.joinAt) { c.active = true; c.s = Math.max(1, S.s - 38); c.v = Math.max(12, S.v); c.lat = LANE; c.g.visible = true; ev('cop'); } else return; }
+        const gap = S.s - c.s; const alongside = ci % 2 === 0;
+        const calm = S.t < (S.copCalm || 0); // after a pull-over they hang back for a bit
+        const want = calm ? 22 + ci * 6 : alongside ? 0 : 5.5; const top = 31 + Math.min(4, S.t * 0.05);
+        let vT = clamp(S.v + (gap - want) * 0.9, 0, top);
+        // a free lane next to the car for the one coming alongside; the others go for the bumper
+        let lt = alongside ? (S.lat > 0 ? S.lat - 2.7 : S.lat + 2.7) : clamp(S.lat, -LANE, LANE);
+        for (const b of sp.blocks || []) if (b.s - c.s > 0 && b.s - c.s < 18) lt = -b.lane * LANE;
+        // the police get stuck behind traffic too
+        for (const o of st.dyn) if (o.kind === 'car' && o.g.visible && Math.abs((o.lat ?? o.lane) - c.lat) < 2 && o.s - c.s > 0 && o.s - c.s < 12) { vT = Math.min(vT, Math.abs(o.v)); lt = -(o.lat ?? o.lane); }
+        c.v += clamp(vT - c.v, -18 * dt, 15 * dt); c.s += c.v * dt;
+        c.lat = lerp(c.lat, clamp(lt, -W / 2 + 0.8, W / 2 - 0.8), Math.min(1, dt * 1.8));
         const b = tr.at(c.s); c.x = b.p.x + b.r.x * c.lat; c.z = b.p.z + b.r.z * c.lat;
         c.g.position.set(c.x, 0.02, c.z); c.g.rotation.y = b.head + clamp((lt - c.lat) * 0.3, -0.3, 0.3);
         c.lights[0].material.emissiveIntensity = flash ? 5 : 0.2; c.lights[1].material.emissiveIntensity = flash ? 0.2 : 5; c.pl.color.set(flash ? 0xFF2340 : 0x2F6BFF); c.pl.intensity = 35;
         const d = Math.hypot(S.x - c.x, S.z - c.z);
-        if (d < 2.4 && S.t - c.hitT > 1.2) { c.hitT = S.t; hit(3, 'police', 0); S.v *= 0.78; c.v *= 0.5; car.cake.jolt(4); crash((S.x + c.x) / 2, (S.z + c.z) / 2, 6); }
-      }
+        if (!calm && Math.abs(gap) < 3.2 && Math.abs(c.lat - S.lat) < 3.6) near = true; // right beside the car
+        if (d < 2.4 && S.t - c.hitT > 2) { c.hitT = S.t; hit(3, 'police', 0); S.v *= 0.75; c.v *= 0.5; car.cake.jolt(4); crash((S.x + c.x) / 2, (S.z + c.z) / 2, 6); }
+      });
+      // boxed in: the pull-over clock fills; get clear and it drains
+      S.boxT = clamp((S.boxT || 0) + (near && !(S.pullT > 0) ? dt : -dt * 0.7), 0, 2.5);
+      if (S.boxT >= 2.5) { S.boxT = 0; S.pullT = 3; S.copCalm = S.t + 12; hit(8, 'police', 0); car.cake.jolt(6); ev('pulled'); sp.cops.forEach((c) => { c.s -= 30; c.v *= 0.4; }); }
     }
     if (sp.flashers) { const on = Math.floor(S.t * 3) % 2; sp.flashers.forEach((l, i) => { l.intensity = (on + i) % 2 ? 14 : 0; }); }
   }
@@ -253,7 +305,7 @@ export function createDrive(world, st, car, opts = {}) {
     const pos = new THREE.Vector3(S.x, 0, S.z);
     if (dt > 0) { const vel = pos.clone().sub(prevPos).divideScalar(dt); const ac = vel.clone().sub(prevVel).divideScalar(dt); prevVel.copy(vel); const yaw = S.h; const ax = ac.x * Math.cos(yaw) - ac.z * Math.sin(yaw); const az = ac.x * Math.sin(yaw) + ac.z * Math.cos(yaw); car.cake.step(clamp(ax, -60, 60), clamp(az, -60, 60), dt); }
     prevPos.copy(pos);
-    const night = key === 'night'; const on = night && S.lights;
+    const night = key === 'night'; const on = night; // at night the headlights are simply on
     car.lights.forEach((l) => { l.intensity = on ? 120 : 0; }); car.lens.emissiveIntensity = on ? 3 : night ? 0.1 : 0.4; car.brakeM.emissiveIntensity = c.brake ? 3 : 0.4;
     // smoke and skid marks while sliding
     if (Math.abs(S.yawRate * S.v) > 17 && Math.abs(S.v) > 9 && !S.air) { for (const sx of [-0.55, 0.55]) { const wp = new THREE.Vector3(sx, 0, -1.05).applyAxisAngle(UP, S.h + slip).add(pos); world.skid(wp.x, S.y, wp.z, S.h + slip); if (Math.random() < 0.6) world.emit({ p: wp.clone().setY(S.y + 0.25), v: new THREE.Vector3((Math.random() - 0.5) * 2, 0.8 + Math.random(), (Math.random() - 0.5) * 2), life: 1.2, s0: 0.5, s1: 2.4, color: key === 'dunes' ? 0xEACB92 : 0xF3ECE2, alpha: 0.5, drag: 0.8 }); } if (S.t - (S.screechT || 0) > 1.4) { S.screechT = S.t; ev('screech'); } }

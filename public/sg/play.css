@@ -77,3 +77,62 @@ h2.h { font-family: var(--sign); font-weight: 400; font-size: 1.7rem; text-align
 .toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: var(--cream); color: var(--ink); font-weight: 800; padding: .6rem 1rem; border-radius: 12px; border: 3px solid #000; z-index: 60; }
 #toasts { position: fixed; z-index: 60; }
 .gnpicker h3 { color: var(--cream); }
+
+/* the steering lever: a wide track with a big knob; it stays where you leave it */
+.lever { flex: 1.3; display: flex; flex-direction: column; gap: .35rem; min-height: 8.5rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lv-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.lv-amt { font-family: var(--sign); font-size: 1.35rem; color: var(--cream); letter-spacing: .02em; }
+.lever.turning .lv-amt { color: var(--sun); }
+.lv-reset { font: 800 .9rem var(--ui); padding: .45rem .8rem; border-radius: 12px; border: 3px solid #000; background: var(--cream); color: #000; box-shadow: 0 3px 0 #000; touch-action: manipulation; }
+.lv-reset:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
+.lv-track { position: relative; flex: 1; min-height: 5.6rem; border: 4px solid #000; border-radius: 22px; box-shadow: 0 6px 0 #000; background: #FFF6E9; touch-action: none; }
+.lv-track::before { content: ''; position: absolute; inset: 0; border-radius: 18px; background: repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 2px, transparent 2px 10%); pointer-events: none; }
+.lv-fill { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--sun); pointer-events: none; }
+.lever.s-left .lv-fill, .lever.s-both .lv-fill { background: var(--sky); }
+.lever.s-right .lv-fill { background: var(--sun); }
+.lv-zero { position: absolute; top: 10%; bottom: 10%; width: 4px; margin-left: -2px; background: rgba(0,0,0,.45); border-radius: 2px; pointer-events: none; }
+.lv-track .end { position: absolute; z-index: 2; bottom: .35rem; font-family: var(--sign); font-size: .95rem; color: rgba(0,0,0,.55); pointer-events: none; }
+.lv-track .end.l { left: .7rem; } .lv-track .end.r { right: .7rem; }
+.lv-knob { position: absolute; z-index: 3; top: 50%; left: 50%; width: 4.4rem; height: 4.4rem; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 4px solid #000; box-shadow: 0 5px 0 #000; pointer-events: none; }
+.lv-knob::after { content: ''; position: absolute; inset: 1.05rem; border-radius: 50%; border: 4px solid #000; opacity: .25; }
+.lever.down .lv-knob { background: var(--cream); transform: translate(-50%, -50%) scale(1.06); }
+.drive.n1 .lever, .drive.n2 .lever { justify-content: center; }
+.drive.n1 .lv-track, .drive.n2 .lv-track { flex: 0 1 12rem; }
+.lever small { text-align: center; font-weight: 800; color: rgba(255,246,233,.7); font-size: .85rem; }
+
+.drive.land { display: grid; grid-template-columns: 1.15fr 1fr; gap: .7rem; flex: 1; min-height: 0; }
+.drive.land .lcol, .drive.land .rcol { display: flex; flex-direction: column; gap: .6rem; min-height: 0; }
+.drive.land .lcol > * { flex: 1; } .drive.land .rcol .pedals { flex: 1.4; } .drive.land .rcol .smalls { flex: 1; } .drive.land .rcol .lean { flex: .6; }
+.drive.land .lever { min-height: 0; } .drive.land .lv-track { min-height: 4.2rem; }
+.rotate { display: none; }
+@media (orientation: portrait) {
+  .rotate { display: flex; position: fixed; inset: 0; z-index: 60; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .6rem; padding: 2rem; background: var(--ink); color: var(--cream); }
+  .rotate .ph { font-size: 4.5rem; animation: turnme 1.8s ease-in-out infinite; }
+  .rotate h2 { font-family: var(--sign); font-weight: 400; font-size: 2rem; margin: 0; }
+  .rotate p { margin: 0; max-width: 20rem; }
+  .rotate .btn { margin-top: 1rem; }
+}
+@keyframes turnme { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* sideways phones are short: tighten the top bar and the buttons */
+@media (orientation: landscape) and (max-height: 500px) {
+  .drive.land .pad { font-size: 1.25rem; border-radius: 16px; } .drive.land .pad small { font-size: .75rem; margin-top: .1rem; }
+  .drive.land .pedals .gas { font-size: 1.7rem; } .drive.land .pedals .brake { font-size: 1.5rem; }
+  .drive.land .lv-knob { width: 3.6rem; height: 3.6rem; }
+  .drive.land .lever small { display: none; }
+  .drive.land .lv-amt { font-size: 1.05rem; } .drive.land .lv-reset { font-size: .8rem; padding: .3rem .6rem; }
+}
+/* sideways, the controls use the whole width of the phone */
+@media (orientation: landscape) { html.gn-phone body[data-phase="DRIVE"] #app { max-width: 100vw; } }
+.drive.land.flat { display: flex; flex-direction: row; gap: .7rem; }
+.drive.land.flat > * { flex: 1; }
+.drive.land.flat .lean { flex-direction: column; flex: .6; }
+
+/* the finale: your phone is the tray */
+.traybox { display: grid; gap: .8rem; justify-items: center; margin: 1rem 0; }
+.tray { width: 78%; height: 1.1rem; background: #C9CCD3; border: 4px solid #000; border-radius: 10px; position: relative; transition: transform .12s linear; box-shadow: 0 5px 0 #000; }
+.tray .cakei { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 3.4rem; line-height: 1; }
+.traybox .mine { position: relative; width: 78%; height: 1.2rem; border-radius: 99px; background: linear-gradient(90deg, #4FB6FF, #FFF6E9 45% 55%, #FFD23F); border: 3px solid #000; margin-top: 1.2rem; }
+.traybox .mine i { position: absolute; top: 50%; left: 50%; width: 1.6rem; height: 1.6rem; transform: translate(-50%, -50%); background: #fff; border: 3px solid #000; border-radius: 50%; }
+.traybox small { color: rgba(255,246,233,.7); font-weight: 700; text-align: center; }
+.tiltbtns { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; min-height: 9rem; }
+.okline { color: var(--mint); font-weight: 800; text-align: center; }

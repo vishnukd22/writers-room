@@ -93,8 +93,8 @@ function toShowroom() {
 }
 
 // ---------------------------------------------------------------- the controls coming in from the phones
-let inputs = {}; let edges = {};
-function resetInputs() { inputs = {}; edges = {}; }
+let inputs = {}; let edges = {}; window.__sgIn = inputs; // visible to the test scripts
+function resetInputs() { inputs = {}; edges = {}; window.__sgIn = inputs; }
 function onInput(a) {
   if (!a || !a.p) return; const st = inputs[a.p] || (inputs[a.p] = {});
   const was = st[a.k]; st[a.k] = a.v;
@@ -112,9 +112,10 @@ function controls() {
   mask.lean = hum.length === 0;
   return { human, mask };
 }
-function lifts() {
-  const o = { hL: 0, hR: 0, bL: 0, bR: 0, nL: 0, nR: 0 };
-  for (const p of S.players) { const sd = S.sides?.[p.id] || 'L'; o[`n${sd}`]++; if (absent(p.id)) o[`b${sd}`]++; else if (inputs[p.id]?.lift) o[`h${sd}`]++; }
+// everyone's hands on the tray: each phone's tilt, and how many bots help out
+function hands() {
+  const o = { hum: [], bots: 0 };
+  for (const p of S.players) { if (absent(p.id)) o.bots++; else o.hum.push(clamp(Number(inputs[p.id]?.tilt) || 0, -1, 1)); }
   return o;
 }
 
@@ -164,9 +165,9 @@ function tick(dt) {
   } else engine(null, false);
   if (cur.ent && cur.tok === S.stage?.tok) {
     const e = cur.ent; const goIn = S.stage.go ? S.stage.go - W.now() : 0;
-    if (ph === 'ENTRANCE' && !paused && goIn <= 0) { const out = e.step(dt, lifts(), S.cake); for (const h of out.hits) report({ type: 'hit', amt: h.amt, kind: h.kind }); for (const ev of out.events) onEvent(ev); posT += dt; if (posT > 0.15) { posT = 0; report({ type: 'pos', x: 0, z: 0, h: 0, p: Math.round(e.progress * 1000) / 1000, r: Math.round(e.S.roll * 100) / 100 }); } }
-    else if (ph === 'JOBS' || (ph === 'ENTRANCE' && goIn > 0)) { e.step(0.0001, { hL: 0, hR: 0, bL: 0, bR: 0, nL: 1, nR: 1 }, S.cake); }
-    else e.step(0, { hL: 0, hR: 0, bL: 0, bR: 0, nL: 1, nR: 1 }, S.cake);
+    if (ph === 'ENTRANCE' && !paused && goIn <= 0) { const out = e.step(dt, hands(), S.cake); for (const h of out.hits) report({ type: 'hit', amt: h.amt, kind: h.kind }); for (const ev of out.events) onEvent(ev); posT += dt; if (posT > 0.15) { posT = 0; report({ type: 'pos', x: 0, z: 0, h: 0, p: Math.round(e.progress * 1000) / 1000, r: Math.round(e.S.roll * 100) / 100 }); } }
+    else if (ph === 'JOBS' || (ph === 'ENTRANCE' && goIn > 0)) { e.step(0.0001, { hum: [], bots: 0 }, S.cake); }
+    else e.step(0, { hum: [], bots: 0 }, S.cake);
   }
   hudT += dt; if (hudT > 0.1) { hudT = 0; hud(); }
 }
@@ -194,9 +195,10 @@ function onEvent(e) {
     case 'splash': fx('sg-splat'); fx('sg-gasp'); popOut('SPLASH!'); cakeHit(); break;
     case 'bump': fx('sg-bump', { gap: 300 }); fx('sg-wobble', { gap: 1500 }); break;
     case 'cop': fx('sg-siren', { gap: 2000 }); break;
+    case 'pulled': fx('sg-siren'); popOut('PULLED OVER!'); report({ type: 'pulled' }); break;
     case 'done': fx('sg-cheer'); report({ type: 'done', t: Math.round(cur.drive?.S.t || 0) }); confetti(); break;
     case 'pit': fx('sg-wrench'); report({ type: 'pit' }); break;
-    case 'say': report({ type: 'say', k: e.s }); if (e.s === 'steps') popOut('LIFT TOGETHER!'); else popOut(e.s === 'uncle' ? 'DANCING UNCLE!' : e.s === 'waiter' ? 'WAITER!' : 'TODDLER!'); fx('sg-gasp', { gap: 800 }); break;
+    case 'say': report({ type: 'say', k: e.s }); if (e.s === 'steps') popOut('STEPS! KEEP IT LEVEL!'); else popOut(e.s === 'uncle' ? 'DANCING UNCLE!' : e.s === 'waiter' ? 'WAITER!' : 'TODDLER!'); fx('sg-gasp', { gap: 800 }); break;
     case 'stepsOk': popOut('SMOOTH!'); break;
     case 'fell': fx('sg-splat'); fx('sg-gasp'); report({ type: 'done', fell: true }); break;
     default: break;
@@ -283,7 +285,7 @@ function screen() {
       <div class="opts">${opts.map((o, i) => `<div class="opt card ${x.win != null ? (x.win === i ? 'win' : 'lose') : ''}"><img src="/assets/img/t-sg-stage-${o.key === 'entrance' ? 'entrance' : o.key}.webp?v=2" alt=""><div class="route">${o.route}</div><h3>${esc(o.title)}</h3><div class="votes" id="v${i}">${'<i></i>'.repeat(o.votes)}</div></div>`).join('')}</div></div>`;
   } else if (ph === 'JOBS') {
     const k = S.stage?.key; const ent = k === 'entrance';
-    const rows = ent ? S.players.map((p, i) => `<div class="jrow card" style="animation-delay:${i * 0.07}s">${W.bust(p, 'sm')}<div><b>${esc(p.name)}</b><small>Holds the ${S.sides?.[p.id] === 'R' ? 'right' : 'left'} side</small></div><span class="side">${S.sides?.[p.id] === 'R' ? 'RIGHT' : 'LEFT'}</span></div>`).join('')
+    const rows = ent ? S.players.map((p, i) => `<div class="jrow card" style="animation-delay:${i * 0.07}s">${W.bust(p, 'sm')}<div><b>${esc(p.name)}</b><small>Holds the tray</small></div><span class="side">TILT</span></div>`).join('')
       : (S.jobs || []).map((j, i) => { const p = player(j.pid); return `<div class="jrow card" style="animation-delay:${i * 0.07}s">${W.bust(p, 'sm')}<div><b>${esc(j.role)}</b><small>${esc(p?.name || '')}${p?.bot ? ' (bot)' : ''}</small></div>${chips(j.atoms)}</div>`; }).join('');
     h = `<div class="scr jobs"><div class="art"><img src="/assets/img/sg-stage-${k}.webp?v=2" alt=""></div><div class="list"><h2>${ent ? 'Who holds what' : `Stage ${(S.stage?.i || 0) + 1} of ${S.stage?.total || 6}: the jobs`}</h2>${rows}</div></div>`;
   } else if (ph === 'RESULT') {
@@ -319,17 +321,21 @@ function hud() {
     if (k === 'jump') prompt = d.air ? 'LEAN TO LEVEL IT!' : d.s > cur.st.special.ramp.s - 60 && d.s < cur.st.special.ramp.s ? (d.v < 22 ? 'MORE SPEED!' : 'HOLD ON!') : '';
     if (k === 'night') { const ahead = cur.st.dyn.find((o) => o.kind === 'animal' && (o.state === 'wander' || o.state === 'freeze') && o.s - d.s > 0 && o.s - d.s < 45 && Math.abs(o.lat) < 7); if (ahead) prompt = ahead.state === 'freeze' ? 'BRAKE! IT FROZE!' : `HONK! ${ahead.type === 'goat' ? 'GOAT' : 'CAMEL'} AHEAD!`; }
     if (d.off && Math.abs(d.v) > 6) prompt = 'GET BACK ON THE ROAD!';
+    if (k === 'chase') { if (d.pullT > 0) prompt = 'PULLED OVER! WAIT...'; else if (d.boxT > 0.3) prompt = `POLICE ALONGSIDE! GET CLEAR! ${'▮'.repeat(Math.ceil(d.boxT * 2.4))}`; }
     const nitro = [0, 1, 2].map((i) => `<i class="n ${i < d.nitro ? '' : 'used'}"></i>`).join('');
-    extra = `<div class="gauge"><div class="spd">${Math.round(Math.abs(d.v) * 4)}<small> km/h</small></div><div class="row"><span class="gear ${d.gear === 'R' ? 'r' : ''}">${d.gear}</span>${nitro}</div></div>`;
+    // both steering levers, so the room can see who is over-steering
+    const sl = Math.round((d.ctl?.left || 0) * 100); const sr = Math.round((d.ctl?.right || 0) * 100);
+    const steer = `<div class="steerbar"><i class="l" style="width:${sl / 2}%"></i><i class="r" style="width:${sr / 2}%"></i><span>${sl ? `◀ ${sl}%` : ''}</span><span>${sr ? `${sr}% ▶` : ''}</span></div>`;
+    extra = `<div class="gauge">${steer}<div class="spd">${Math.round(Math.abs(d.v) * 4)}<small> km/h</small></div><div class="row"><span class="gear ${d.gear === 'R' ? 'r' : ''}">${d.gear}</span>${nitro}</div></div>`;
   }
   let prog = cur.drive ? cur.drive.progress : ent ? ent.progress : 0;
   if (ent && ph === 'ENTRANCE') {
-    const L = lifts(); const tilt = ent.S.roll;
-    if (ent.S.warn > 0.5) prompt = tilt > 0 ? 'RIGHT SIDE, LIFT!' : 'LEFT SIDE, LIFT!';
-    if (ent.S.stepWarned && !ent.S.stepDone.has(0)) prompt = 'LIFT TOGETHER!';
-    const side = (sd) => S.players.filter((p) => (S.sides?.[p.id] || 'L') === sd).map((p) => `<span class="bust ${inputs[p.id]?.lift || (absent(p.id) && (sd === 'L' ? ent.S.lift.L : ent.S.lift.R) > 0.5) ? 'up' : ''}" style="--c:${p.color}">${W.bustSrc(p.bust, true) ? `<img src="${W.bustSrc(p.bust, true)}" alt="">` : ''}</span>`).join('');
-    extra = `<div class="lift"><div class="side card"><b>LEFT</b><div class="ppl">${side('L')}</div></div><div class="side card"><b>RIGHT</b><div class="ppl">${side('R')}</div></div></div><div class="tiltm"><i style="left:${clamp(50 + tilt * 90, 2, 98)}%"></i></div>`;
-    void L;
+    const tilt = ent.S.roll;
+    if (ent.S.warn > 0.5) prompt = tilt > 0 ? 'TILT YOUR PHONES LEFT!' : 'TILT YOUR PHONES RIGHT!';
+    if (ent.S.stepWarned && !ent.S.stepDone.has(0)) prompt = 'STEPS! KEEP IT LEVEL!';
+    // each person, leaning the way they are holding their phone
+    const ppl = S.players.map((p) => { const t = absent(p.id) ? 0 : clamp(Number(inputs[p.id]?.tilt) || 0, -1, 1); return `<span class="bust" style="--c:${p.color};transform:rotate(${Math.round(t * 30)}deg)">${W.bustSrc(p.bust, true) ? `<img src="${W.bustSrc(p.bust, true)}" alt="">` : ''}</span>`; }).join('');
+    extra = `<div class="lift"><div class="side card wide"><b>EVERYONE ON THE TRAY</b><div class="ppl">${ppl}</div></div></div><div class="tiltm"><i style="left:${clamp(50 + tilt * 90, 2, 98)}%"></i></div>`;
   }
   const html = `<div class="logo">SHOTGUN</div><div class="pill"><small>${k === 'entrance' ? 'The finale' : `Stage ${S.stage.i + 1} of ${S.stage.total}`}</small><b>${esc(S.stage.title)}</b></div>
     <div class="prog"><span style="width:${Math.round(prog * 100)}%"></span><i style="left:${Math.round(prog * 100)}%"></i><em>💒</em></div>

@@ -1,4 +1,4 @@
-/* NOTHING TO DECLARE on the TV: the arrivals hall, the customs desk, the reveal, and the awards night. */
+/* NOTHING TO DECLARE on the TV: the arrivals hall, the scale at the customs desk, the reveal, and the scores. */
 (() => {
   const $ = (q) => document.querySelector(q);
   const esc = W.esc;
@@ -65,7 +65,7 @@
   const caseStyle = (p) => `--tint:hue-rotate(${Math.round(hueOf(p?.color || '#E8553D') - 8)}deg)`;
   const suitcase = (p, open = false, cls = '') => { const src = img(open ? 'ntd-case-open' : 'ntd-case-shut'); return src ? `<img class="case ${cls}" style="${caseStyle(p)}" src="${src}" alt="">` : `<div class="case drawn ${cls}" style="--c:${p?.color || '#E8553D'}">🧳</div>`; };
   const photo = (it) => (it.img ? `<img src="${esc(it.img)}" alt="" decoding="async" onerror="this.parentNode.classList.add('nophoto');this.remove()">` : '');
-  const itemCard = (it, i, mark = '') => `<div class="item c-${it.cat} ${it.img ? '' : 'nophoto'} ${mark}" style="--r:${rot(i)}deg;--i:${i}"><div class="ph">${photo(it)}<span class="ico">${CAT(it.cat).icon}</span></div><div class="nm">${esc(it.name)}</div><div class="val">${aed(it.value)}</div>${mark === 'bad' ? '<em class="mini seized">Seized</em>' : mark === 'ok' ? '<em class="mini ok">As declared</em>' : ''}</div>`;
+  const itemCard = (it, i, mark = '') => `<div class="item c-${it.cat} ${it.img ? '' : 'nophoto'} ${mark}" style="--r:${rot(i)}deg;--i:${i}"><div class="ph">${photo(it)}<span class="ico">${CAT(it.cat).icon}</span></div><div class="nm">${esc(it.name)}</div>${it.value != null ? `<div class="val">${aed(it.value)}</div>` : ''}${mark === 'bad' ? '<em class="mini seized">Seized</em>' : mark === 'cover' ? '<em class="mini ok">Legal</em>' : ''}</div>`;
   const stamp = (k) => { const src = img(`ntd-stamp-${k}`); const word = { cleared: 'CLEARED', seized: 'SEIZED', sorry: 'COMPENSATION' }[k]; return src ? `<img class="stampimg s-${k}" src="${src}" alt="${word}">` : `<div class="stampword s-${k}">${word}</div>`; };
   const brendaSrc = (mood) => img(`ntd-brenda-${{ suspicious: 'suspicious', gotcha: 'gotcha', sigh: 'sigh' }[mood] || 'calm'}`);
   const officerBadge = () => { const o = P_(S.officer); return o ? `<div class="officer" style="--c:${o.color}">${W.bust(o, 'md')}<div><small>Customs officer</small><b>${esc(o.name)}</b></div></div>` : ''; };
@@ -73,15 +73,15 @@
   // ---------------------------------------------------------------- the hall behind everything
   let artNow = null;
   function setHall() {
-    const want = S.phase === 'DESK' ? 'ntd-desk' : ['AWARDS', 'END'].includes(S.phase) ? 'ntd-awards' : 'ntd-hall';
+    const want = S.phase === 'DESK' || S.phase === 'REVEAL' ? 'ntd-desk' : S.phase === 'END' ? 'ntd-awards' : 'ntd-hall';
     if (want === artNow) return; artNow = want;
-    const src = img(want); $('#art').style.backgroundImage = src ? `url("${src}")` : '';
+    const src = img(`${want}-soft`) || img(want); $('#art').style.backgroundImage = src ? `url("${src}")` : '';
     document.body.dataset.hall = want;
   }
   function topBar() {
     if (S.phase === 'LOBBY') return '';
     const logo = img('ntd-logo') ? `<img class="logo" src="${img('t-ntd-logo') || img('ntd-logo')}" alt="Nothing to Declare">` : '<div class="logo word">Nothing to Declare</div>';
-    const round = S.round >= 0 && !['AWARDS', 'END', 'INTRO'].includes(S.phase) ? `<div class="round">Round <b>${S.round + 1}</b> of ${S.rounds}${S.two ? '<em>Two bags each</em>' : ''}</div>` : '';
+    const round = S.round >= 0 && !['END', 'INTRO'].includes(S.phase) ? `<div class="round">Round <b>${S.round + 1}</b> of ${S.rounds}</div>` : '';
     return `${logo}${round}${S.officer && !['AWARDS', 'END', 'INTRO'].includes(S.phase) ? officerBadge() : '<span></span>'}`;
   }
   function dockHtml() {
@@ -89,7 +89,7 @@
     return S.players.map((p) => {
       const off = p.id === S.officer;
       const st = S.phase === 'PACK' ? (off ? '<em class="st off">On the desk</em>' : p.packed ? '<em class="st ok">Zipped</em>' : '<em class="st wait">Packing</em>') : off ? '<em class="st off">Officer</em>' : '';
-      return `<div class="pax ${off ? 'isoff' : ''} ${p.connected ? '' : 'gone'}" style="--c:${p.color}">${W.bust(p, 'md')}<div class="pt"><b>${esc(p.name)}</b><span>${aed(p.cash)}</span><small>🧳 ${p.goods} ${p.goods === 1 ? 'item' : 'items'} through</small></div>${st}</div>`;
+      return `<div class="pax ${off ? 'isoff' : ''} ${p.connected ? '' : 'gone'}" style="--c:${p.color}">${W.bust(p, 'md')}<div class="pt"><b>${esc(p.name)}</b><span class="${p.cash < 0 ? 'neg' : ''}">${aed(p.cash)}</span></div>${st}</div>`;
     }).join('');
   }
 
@@ -101,90 +101,73 @@
       const n = S.players.length;
       return `<div class="lobby"><div class="poster">${art ? `<img src="${art}" alt="Nothing to Declare">` : '<h1 class="word">Nothing to Declare</h1>'}</div>
         <div class="boarding"><div class="pass"><div class="ph">Boarding pass</div><img class="qr" src="${S.qr || ''}" alt="Scan to join"><div class="code">${esc(S.code)}</div><p>Scan, or go to <b>${esc(host())}</b> and type the code.</p>
-        <p class="fine">${n < 2 ? '2 to 8 travellers. The first phone starts the game.' : n <= 3 ? `${n} travellers. With 2 or 3, everyone packs two suitcases.` : `${n} travellers. The first phone starts when everyone is in.`}</p>
+        <p class="fine">${n < 2 ? '2 to 8 travellers. The first phone starts the game.' : `${n} travellers. The first phone starts when everyone is in.`}</p>
         ${S.test ? '<div class="botbar"><button data-tv="bot">Add bot</button><button data-tv="fill">Fill to 4</button><button data-tv="nobots">No bots</button><button data-tv="start">Start</button></div>' : ''}</div>
         <div class="joiners">${people || '<p class="empty">Waiting for the first passenger...</p>'}</div></div></div>`;
     },
     INTRO() {
       if (S.step === 'welcome') return `<div class="center intro"><div class="brendabig"><img src="${brendaSrc('calm') || ''}" alt=""></div><h1 class="say">Welcome to Arrivals</h1><p class="lede">Supervisor Brenda is on the tannoy.</p></div>`;
       const r = S.rules;
-      return `<div class="center rules"><h1 class="say">How customs works</h1><div class="cards">
-        <div class="rcard" style="--r:-2deg"><div class="n">1</div><h3>Pack</h3><p>Pick items from your hand on your phone. Real things, real prices. Some are legal. Some very much aren't.</p></div>
-        <div class="rcard green" style="--r:1.5deg"><div class="n">2</div><h3>Pick a lane</h3><p><b>Nothing to Declare:</b> up to ${r.greenMax} items, and you say what kind. Lie if you like.</p><p><b>Goods to Declare:</b> pay ${Math.round(r.duty * 100)}% duty and you're never searched. No contraband.</p></div>
-        <div class="rcard coral" style="--r:-1deg"><div class="n">3</div><h3>The desk</h3><p>The officer waves you through or opens your bag. Caught lying? Pay half its value. Honest bag opened? The officer pays you AED ${r.sorry} an item.</p><p>Bribes are accepted.</p></div>
-        </div><p class="lede">Most money plus goods at the end wins. Biscuit the beagle can sniff one bag per round.</p></div>`;
+      return `<div class="center rules"><h1 class="say">How customs works</h1><div class="cards c3">
+        <div class="rcard" style="--r:-2deg"><div class="n">1</div><h3>Pack</h3><p>You get a suitcase and a dodgy offer of contraband. Sneak in as much as you dare.</p><p><b>More contraband = more money, and a heavier bag.</b></p></div>
+        <div class="rcard green" style="--r:1.5deg"><div class="n">2</div><h3>The desk</h3><p>Each bag goes on the scale. The officer only has a few searches. Bribe them if you like.</p><p>Biscuit the beagle can sniff one bag a round.</p></div>
+        <div class="rcard coral" style="--r:-1deg"><div class="n">3</div><h3>The reveal</h3><p><b>Got through:</b> keep the money.</p><p><b>Caught:</b> pay the officer half its value.</p><p><b>Clean bag searched:</b> the officer pays you ${aed(r.comp)}.</p></div>
+        </div><p class="lede">Everyone starts with ${aed(r.start)}. Richest at the end wins. Whoever has the least cash gets a lucky offer each round.</p></div>`;
     },
     ROUND() {
-      const o = P_(S.officer);
-      return `<div class="center round"><h2 class="kicker">${S.x.last ? 'Final round' : `Round ${S.round + 1}`}</h2><div class="badge" style="--c:${o?.color}">${W.bust(o, 'xl')}<em class="ribbon">Customs officer</em></div><h1 class="say">${name(S.officer)} is on the desk</h1><p class="lede">Everyone else: pack your bags.</p></div>`;
+      const o = P_(S.officer); const n = S.searches;
+      const mags = Array.from({ length: n }, () => '<i>🔍</i>').join('');
+      return `<div class="center round"><h2 class="kicker">${S.x.last ? 'Final round' : `Round ${S.round + 1}`}</h2><div class="badge" style="--c:${o?.color}">${W.bust(o, 'xl')}<em class="ribbon">Customs officer</em></div><h1 class="say">${name(S.officer)} is on the desk</h1><div class="mags">${mags}<span>${n} ${n === 1 ? 'search' : 'searches'} this round</span></div>${S.lucky ? `<p class="watchtag">🍀 Lucky break for <b>${name(S.lucky)}</b>: their contraband is worth more this round.</p>` : ''}</div>`;
     },
     PACK() {
       const trav = S.players.filter((p) => p.id !== S.officer);
-      const r = S.rules;
       const cases = trav.map((p, i) => `<div class="packer ${p.packed ? 'done' : ''}" style="--i:${i}">${suitcase(p)}<b>${esc(p.name)}</b><span>${p.packed ? 'Zipped' : 'Packing...'}</span></div>`).join('');
-      return `<div class="center pack"><h1 class="say">Pack your bags</h1>${timer()}<div class="packers">${cases}</div>
-        <div class="lanes"><div class="lane green"><h3>Nothing to Declare</h3><p>Up to ${r.greenMax} items. Say what kind. The officer may look.</p></div><div class="lane red"><h3>Goods to Declare</h3><p>Pay ${Math.round(r.duty * 100)}% duty. Never searched. No contraband.</p></div></div>
-        <p class="lede">${name(S.officer)}, watch their faces.</p></div>`;
+      return `<div class="center pack"><h1 class="say">How much will you risk?</h1>${timer()}<div class="packers">${cases}</div><p class="lede">${name(S.officer)}, watch their faces. You get ${S.searches} ${S.searches === 1 ? 'search' : 'searches'}.</p></div>`;
     },
     BELT() {
-      const bags = S.x.bags || [];
-      return `<div class="center belt"><h1 class="say">Onto the belt</h1><div class="conveyor"><div class="rail"></div><div class="xray">X-RAY</div><div class="run">${bags.map((b, i) => `<div class="onbelt" style="--i:${i}">${suitcase(P_(b.pid), false, 'sm')}<b>${name(b.pid)}</b><em class="${b.lane}">${b.lane === 'red' ? 'Goods to declare' : 'Nothing to declare'}</em></div>`).join('')}</div></div></div>`;
-    },
-    RED() {
-      const bags = S.x.bags || [];
-      return `<div class="center red"><h1 class="say">The red lane</h1><p class="lede">They declared everything and paid the duty. Straight through.</p><div class="redbags">${bags.map((b) => `<div class="redbag" style="--c:${P_(b.pid)?.color}"><div class="who">${W.bust(P_(b.pid), 'md')}<b>${name(b.pid)}</b><span>Duty paid: ${aed(b.duty)}</span></div><div class="items">${(b.items || []).map((it, i) => itemCard(it, i)).join('')}</div>${stamp('cleared')}</div>`).join('')}</div></div>`;
+      const q = S.x.queue || [];
+      return `<div class="center belt"><h1 class="say">Onto the belt</h1><div class="conveyor"><div class="rail"></div><div class="xray">X-RAY</div><div class="run">${q.map((b, i) => `<div class="onbelt" style="--i:${i}">${suitcase(P_(b.pid), false, 'sm')}<b>${name(b.pid)}</b></div>`).join('')}</div></div></div>`;
     },
     DESK() {
       const b = S.x.bag; if (!b) return '';
       const owner = P_(b.pid); const step = S.step;
-      const open = ['reveal', 'stamp'].includes(step);
-      const verdict = new Map((b.verdict || []).map((v) => [v.uid, v.ok]));
-      const form = `<div class="form" id="form"><div class="fh">Customs declaration</div>
-        <div class="row"><span>Passenger</span><b>${name(b.pid)}</b></div>
-        <div class="row"><span>Lane</span><b>Nothing to declare</b></div>
-        <div class="row big"><span>Contents</span><b>${esc(b.declText || '')}</b></div>
-        <div class="row"><span>Signed</span><b class="sig">${name(b.pid)}</b></div></div>`;
+      const scale = `<div class="scale" id="form"><div class="fh">The scale</div><div class="kg"><b>${b.kg}</b><span>kg</span></div><div class="who">${W.bust(owner, 'md')}<b>${name(b.pid)}</b></div></div>`;
       const bribe = b.bribe > 0 ? `<div class="envelope" id="env"><small>On the desk</small><b>${aed(b.bribe)}</b></div>` : '';
-      let middle = '';
-      if (!open) middle = `<div class="onDesk">${suitcase(owner, false, step === 'wave' ? 'thumped' : 'wobble')}${step === 'wave' ? stamp('cleared') : ''}</div>`;
-      else middle = `<div class="onDesk opened">${suitcase(owner, true)}<div class="spill">${(b.items || []).map((it, i) => itemCard(it, i, verdict.get(it.uid) ? 'ok' : 'bad')).join('')}</div></div>`;
+      const middle = `<div class="onDesk">${suitcase(owner, false, step === 'cleared' || step === 'auto' ? 'thumped' : step === 'flagged' ? 'flag' : 'wobble')}${step === 'cleared' || step === 'auto' ? stamp('cleared') : step === 'flagged' ? '<div class="stampword s-search">SEARCH</div>' : ''}</div>`;
       let dog = '';
       if (step === 'sniff') dog = `<div class="dog">${img('ntd-dog-sniff') ? `<img src="${img('ntd-dog-sniff')}" alt="Biscuit sniffing">` : '🐶'}<b>Biscuit is sniffing...</b></div>`;
       else if (b.sniff) dog = `<div class="dog ${b.sniff}">${img(b.sniff === 'bark' ? 'ntd-dog-bark' : 'ntd-dog-sniff') ? `<img src="${img(b.sniff === 'bark' ? 'ntd-dog-bark' : 'ntd-dog-sniff')}" alt="Biscuit">` : '🐶'}<b>${b.sniff === 'bark' ? 'WOOF! Biscuit barked.' : 'Biscuit lost interest.'}</b></div>`;
+      const mags = `<div class="mags small" id="tip">${Array.from({ length: S.searches }, (_, i) => `<i class="${i < S.searchesLeft ? '' : 'used'}">🔍</i>`).join('')}<span>${S.searchesLeft} left</span></div>`;
       let banner = '';
-      if (step === 'talk') banner = `<div class="banner talk"><b>${name(S.officer)}, wave it through or open it?</b><span>Everyone else: argue.</span>${timer()}</div>`;
-      if (step === 'wave') banner = `<div class="banner ok"><b>Waved through</b>${b.result?.paid ? `<span>${aed(b.result.paid)} goes to ${name(S.officer)}</span>` : '<span>No questions asked</span>'}</div>`;
-      if (step === 'open') banner = '<div class="banner"><b>Opening the bag...</b></div>';
-      if (step === 'stamp' && b.result) banner = b.result.kind === 'honest' ? `<div class="banner sorry"><b>All as declared</b><span>${name(S.officer)} pays ${name(b.pid)} ${aed(b.result.comp)}</span></div>` : `<div class="banner bad"><b>Caught</b><span>${name(b.pid)} pays a fine of ${aed(b.result.fine)}</span></div>`;
-      const queue = (S.x.queue || []).map((q) => `<i class="${q.done ? 'done' : q.id === b.id ? 'now' : ''}" style="--c:${P_(q.pid)?.color}"></i>`).join('');
-      const big = step === 'stamp' ? `<div class="bigstamp">${stamp(b.result?.kind === 'honest' ? 'sorry' : 'seized')}</div>` : '';
-      return `<div class="desk ${open ? 'isopen' : ''}"><div class="left">${form}${bribe}</div><div class="mid">${middle}</div><div class="right">${dog}${big}</div>${banner}<div class="queue">${queue}</div></div>`;
+      if (step === 'talk' || step === 'sniff') banner = `<div class="banner talk"><b>${name(S.officer)}: search it, or wave it through?</b><span>Ask questions. Everyone else: heckle.</span>${timer()}</div>`;
+      if (step === 'flagged') banner = `<div class="banner bad"><b>Flagged for a search</b><span>Opened at the end</span></div>`;
+      if (step === 'cleared') banner = `<div class="banner ok"><b>Waved through</b>${b.bribe ? `<span>The envelope goes to ${name(S.officer)} if they get through</span>` : '<span>Next</span>'}</div>`;
+      if (step === 'auto') banner = `<div class="banner ok"><b>No searches left</b><span>Straight through</span></div>`;
+      const queue = (S.x.queue || []).map((q) => `<i class="${q.call === 'search' ? 'flag' : q.call ? 'done' : q.id === b.id ? 'now' : ''}" style="--c:${P_(q.pid)?.color}"></i>`).join('');
+      return `<div class="desk"><div class="left">${scale}${bribe}</div><div class="mid">${middle}</div><div class="right">${mags}${dog}</div>${banner}<div class="queue">${queue}</div></div>`;
+    },
+    REVEAL() {
+      const b = S.x.bag;
+      if (!b) return `<div class="center"><h1 class="say">The reveal</h1><p class="lede">Every bag gets opened. Searched or not.</p></div>`;
+      const owner = P_(b.pid); const r = b.result || {};
+      const word = { smuggled: ['SMUGGLED!', `${name(b.pid)} keeps ${aed(b.value)}${r.paid ? `, and pays ${name(S.officer)} the ${aed(r.paid)} bribe` : ''}`, 'ok'], caught: ['CAUGHT!', `${name(b.pid)} pays ${name(S.officer)} ${aed(r.fine)}`, 'bad'], wrongly: ['WRONGLY ACCUSED', `${name(S.officer)} pays ${name(b.pid)} ${aed(r.comp)}`, 'sorry'], clean: ['CLEAN', r.paid ? `${name(b.pid)} paid a ${aed(r.paid)} bribe anyway` : 'Nothing to see here', ''] }[r.kind] || ['', '', ''];
+      const items = [...(b.take || []).map((it, i) => itemCard(it, i, r.kind === 'caught' ? 'bad' : 'contra')), ...(b.cover || []).map((it, i) => itemCard({ ...it, value: null }, i + 3, 'cover'))].join('');
+      return `<div class="center reveal"><div class="revhead"><div class="who" style="--c:${owner?.color}">${W.bust(owner, 'lg')}<b>${name(b.pid)}</b><small>${b.call === 'search' ? '🔍 Searched' : '✅ Waved through'} · ${b.kg} kg</small></div><div class="verdict ${word[2]}"><b>${word[0]}</b><span>${word[1]}</span></div></div><div class="onDesk opened">${suitcase(owner, true)}<div class="spill">${items}</div></div></div>`;
     },
     SCORES() {
       const ranked = [...S.players].sort((a, b) => b.cash - a.cash);
-      const max = Math.max(1, ...ranked.map((p) => Math.abs(p.cash)));
-      return `<div class="center scores"><h1 class="say">${S.x.last ? 'Before the awards' : 'Cash in hand'}</h1><p class="lede">What got through stays secret until the awards night.</p><div class="bars">${ranked.map((p, i) => `<div class="bar ${p.cash < 0 ? 'neg' : ''}" style="--c:${p.color};--w:${Math.max(3, (Math.abs(p.cash) / max) * 100)}%;--i:${i}">${W.bust(p, 'sm')}<b>${esc(p.name)}</b><span><i></i></span><em>${aed(p.cash)}</em><small>🧳 ${p.goods}</small></div>`).join('')}</div></div>`;
-    },
-    AWARDS() {
-      const x = S.x;
-      if (x.step === 'intro') return `<div class="center awards"><h1 class="say gold">Customs Awards Night</h1><p class="lede">First: what really got past us.</p></div>`;
-      if (x.step === 'smuggled') {
-        const p = P_(x.who); const items = x.smuggled || [];
-        return `<div class="center awards smug"><div class="who" style="--c:${p?.color}">${W.bust(p, 'xl')}<h2>${name(x.who)}</h2><p>${items.length ? `smuggled ${items.length} ${items.length === 1 ? 'thing' : 'things'} past customs` : 'smuggled nothing at all'}</p></div><div class="items">${items.length ? items.map((it, i) => itemCard(it, i)).join('') : `<div class="clean">${stamp('cleared')}<p>A model citizen.</p></div>`}</div></div>`;
-      }
-      if (x.step === 'crowns' || x.step === 'smuggler') {
-        const crowns = (x.crowns || []).map((c) => `<div class="crown"><div class="cat">${CAT(c.cat).icon}<b>${esc(CAT(c.cat).name)}</b></div><div class="first">${c.first.map((id) => `<span>${W.bust(P_(id), 'sm')}${name(id)}</span>`).join('')}<em>+AED 3,000</em></div>${c.second.length ? `<div class="second">${c.second.map((id) => `<span>${W.bust(P_(id), 'sm')}${name(id)}</span>`).join('')}<em>+AED 1,500</em></div>` : ''}<small>${c.n} ${c.n === 1 ? 'item' : 'items'}</small></div>`).join('');
-        const sm = x.step === 'smuggler' && x.smuggler ? `<div class="smugcrown">${img('ntd-dog-bark') ? `<img src="${img('ntd-dog-bark')}" alt="">` : ''}<div><small>Smuggler of the Year</small><b>${x.smuggler.ids.map((id) => name(id)).join(' and ')}</b><span>${x.smuggler.n} pieces of contraband. +AED 5,000</span></div></div>` : '';
-        return `<div class="center awards"><h1 class="say gold">Duty free royalty</h1><p class="lede">Most of each kind of legal goods wins a bonus.</p><div class="crowns">${crowns || '<p class="lede">Nobody brought anything legal. Remarkable.</p>'}</div>${sm}</div>`;
-      }
-      return '';
+      // one zero line for everyone: positive bars grow right from it, negative ones grow left in red
+      const pos = Math.max(1, ...ranked.map((p) => Math.max(0, p.cash))); const neg = Math.max(0, ...ranked.map((p) => Math.max(0, -p.cash)));
+      const zero = neg ? (neg / (pos + neg)) * 100 : 0; const span = 100 - zero;
+      const bar = (p) => { const w = p.cash >= 0 ? (p.cash / pos) * span : (-p.cash / (neg || 1)) * zero; const left = p.cash >= 0 ? zero : zero - w; return `<span class="track">${neg ? `<i class="zero" style="left:${zero}%"></i>` : ''}<i class="fill ${p.cash < 0 ? 'neg' : ''}" style="left:${left}%;width:${Math.max(0.8, w)}%"></i></span>`; };
+      return `<div class="center scores"><h1 class="say">${S.x.last ? 'Final cash' : 'Cash in hand'}</h1><div class="bars">${ranked.map((p, i) => `<div class="bar ${p.cash < 0 ? 'neg' : ''}" style="--c:${p.color};--i:${i}">${W.bust(p, 'sm')}<b>${esc(p.name)}</b>${bar(p)}<em>${aed(p.cash)}</em><small class="${p.delta >= 0 ? 'up' : 'down'}">${p.delta >= 0 ? '+' : ''}${aed(p.delta)}</small></div>`).join('')}</div></div>`;
     },
     END() {
-      const x = S.x; const t = x.totals || {};
+      const x = S.x;
       const order = x.ranked.map((id) => P_(id)).filter(Boolean);
       const podium = order.slice(0, 3); const show = [podium[1], podium[0], podium[2]].filter(Boolean);
-      const steps = show.map((p) => { const place = x.ranked.indexOf(p.id) + 1; const o = t[p.id]; return `<div class="step s${place}" style="--c:${p.color}">${W.bust(p, place === 1 ? 'xl' : 'lg')}<b>${esc(p.name)}</b><span class="tot">${aed(o.total)}</span><small>${aed(o.cash)} cash + ${aed(o.goods)} goods${o.bonus ? ` + ${aed(o.bonus)} bonus` : ''}</small><div class="block">${place}</div></div>`; }).join('');
-      const rest = order.slice(3).map((p, i) => `<li>${i + 4}. ${W.bust(p, 'sm')}<b>${esc(p.name)}</b><span>${aed(t[p.id].total)}</span></li>`).join('');
+      const steps = show.map((p) => { const place = x.ranked.indexOf(p.id) + 1; return `<div class="step s${place}" style="--c:${p.color}">${W.bust(p, place === 1 ? 'xl' : 'lg')}<b>${esc(p.name)}</b><span class="tot">${aed(p.cash)}</span><div class="block">${place}</div></div>`; }).join('');
+      const rest = order.slice(3).map((p, i) => `<li>${i + 4}. ${W.bust(p, 'sm')}<b>${esc(p.name)}</b><span>${aed(p.cash)}</span></li>`).join('');
       const fun = (x.fun || []).map((f) => `<div class="fun"><small>${esc(f.title)}</small><b>${name(f.who)}</b><span>${esc(f.text)}</span></div>`).join('');
       return `<div class="center end"><h1 class="say gold">Richest traveller</h1><div class="podium">${steps}</div>${rest ? `<ol class="rest">${rest}</ol>` : ''}<div class="funs">${fun}</div></div>`;
     },
@@ -197,13 +180,13 @@
     document.body.dataset.phase = S.phase; document.body.dataset.step = S.step || '';
     setHall(); mount(top, topBar()); mount(dock, dockHtml());
     const html = (R[S.phase] || (() => ''))();
-    const key = `${S.phase}|${S.step}|${S.round}|${S.x?.bag?.id || ''}|${S.x?.who || ''}`;
+    const key = `${S.phase}|${['sniff', 'talk'].includes(S.step) ? 'talk' : S.step}|${S.round}|${S.x?.bag?.id || ''}`;
     if (key !== lastKey) { lastKey = key; stage.classList.remove('enter'); void stage.offsetWidth; stage.classList.add('enter'); stage.innerHTML = html; stage.__html = html; }
     else if (stage.__html !== html) {
       // small changes (a bribe going up, a bag zipped) patch in place without replaying the entrance
       const t = document.createElement('div'); t.innerHTML = html;
-      const same = ['#env', '#form'].every((q) => !!t.querySelector(q) === !!stage.querySelector(q));
-      if (same && S.phase === 'DESK') { ['#env', '#form'].forEach((q) => { const n = t.querySelector(q); const el = stage.querySelector(q); if (n && el && el.innerHTML !== n.innerHTML) { el.innerHTML = n.innerHTML; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }); const b1 = t.querySelector('.banner'); const b0 = stage.querySelector('.banner'); if (b1 && b0) b0.outerHTML = b1.outerHTML; const d1 = t.querySelector('.right'); const d0 = stage.querySelector('.right'); if (d1 && d0 && d0.innerHTML !== d1.innerHTML) d0.innerHTML = d1.innerHTML; const q1 = t.querySelector('.queue'); const q0 = stage.querySelector('.queue'); if (q1 && q0) q0.innerHTML = q1.innerHTML; }
+      const same = ['#env', '#form', '#tip'].every((q) => !!t.querySelector(q) === !!stage.querySelector(q));
+      if (same && S.phase === 'DESK') { ['#env', '#form', '#tip'].forEach((q) => { const n = t.querySelector(q); const el = stage.querySelector(q); if (n && el && el.innerHTML !== n.innerHTML) { el.innerHTML = n.innerHTML; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }); const b1 = t.querySelector('.banner'); const b0 = stage.querySelector('.banner'); if (b1 && b0) b0.outerHTML = b1.outerHTML; const d1 = t.querySelector('.right'); const d0 = stage.querySelector('.right'); if (d1 && d0 && d0.innerHTML !== d1.innerHTML) d0.innerHTML = d1.innerHTML; const q1 = t.querySelector('.queue'); const q0 = stage.querySelector('.queue'); if (q1 && q0) q0.innerHTML = q1.innerHTML; }
       else stage.innerHTML = html;
       stage.__html = html;
     }
@@ -214,9 +197,9 @@
     const ph = S.phase;
     let key = 'ntd-lobby'; let mood = 'lobby';
     if (ph === 'PACK' || ph === 'BELT' || ph === 'ROUND') { key = 'ntd-pack'; mood = 'casting'; }
-    else if (ph === 'DESK' || ph === 'RED') { key = 'ntd-desk'; mood = 'tense'; }
+    else if (ph === 'DESK' || ph === 'REVEAL') { key = 'ntd-desk'; mood = 'tense'; }
     else if (ph === 'SCORES') { key = 'ntd-scores'; mood = 'ratings'; }
-    else if (ph === 'AWARDS' || ph === 'END') { key = 'ntd-awards'; mood = 'finale'; }
+    else if (ph === 'END') { key = 'ntd-awards'; mood = 'finale'; }
     AV.setBed(ph === 'DESK' ? 0.36 : 0.5);
     const id = `${key}|${mood}`;
     if (id !== lastMusic) { lastMusic = id; AV.music(key, mood); }
@@ -224,8 +207,8 @@
   // the clock ticks under the arguing at the desk
   let tickT = null;
   function talkTick() {
-    const on = S.phase === 'DESK' && S.step === 'talk';
-    if (on && !tickT) tickT = setInterval(() => { if (S.phase === 'DESK' && S.step === 'talk') AV.fx('ntd-tick', { gap: 3500, vol: 0.5 }); }, 4000);
+    const on = S.phase === 'DESK' && ['talk', 'sniff'].includes(S.step);
+    if (on && !tickT) tickT = setInterval(() => { if (S.phase === 'DESK' && ['talk', 'sniff'].includes(S.step)) AV.fx('ntd-tick', { gap: 3500, vol: 0.5 }); }, 4000);
     if (!on && tickT) { clearInterval(tickT); tickT = null; }
   }
 

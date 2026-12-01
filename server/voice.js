@@ -72,7 +72,7 @@ async function request(text, voice, model, speed) {
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
       method: 'POST', signal: ctrl.signal,
       headers: { 'xi-api-key': KEY(), 'content-type': 'application/json', accept: 'audio/mpeg' },
-      body: JSON.stringify((() => { const vs = {}; if (speed && speed !== 1) vs.speed = speed; if (voice === MN() && model === 'eleven_v3' && process.env.ELEVENLABS_MN_STABILITY !== 'off') vs.stability = Number(process.env.ELEVENLABS_MN_STABILITY || 0); return Object.keys(vs).length ? { text, model_id: model, voice_settings: vs } : { text, model_id: model }; })()),
+      body: JSON.stringify((() => { const vs = {}; if (speed && speed !== 1) vs.speed = speed; if (voice === MN() && model === 'eleven_v3' && process.env.ELEVENLABS_MN_STABILITY !== 'off') vs.stability = Number(process.env.ELEVENLABS_MN_STABILITY || 0); if (voice === SG() && model === 'eleven_v3' && process.env.ELEVENLABS_SG_STABILITY !== 'off') vs.stability = Number(process.env.ELEVENLABS_SG_STABILITY || 0); /* 0 is v3's loosest, least polished setting */ return Object.keys(vs).length ? { text, model_id: model, voice_settings: vs } : { text, model_id: model }; })()),
     });
     if (!res.ok) { const body = (await res.text()).slice(0, 300); return { error: res.status, body }; }
     return { buf: Buffer.from(await res.arrayBuffer()) };
@@ -93,7 +93,8 @@ async function synth(text, voice, urgent, fast, speed, key) {
     }
     let model = v3Broken ? 'eleven_multilingual_v2' : MODEL();
     let input = model === 'eleven_v3' ? text : stripTags(text);
-    let r = await request(input, voice, model);
+    let r = await request(input, voice, model, speed);
+    if (r.error && speed && speed !== 1 && (r.error === 400 || r.error === 422)) { console.error('[voice] speed refused, using normal speed:', r.body || ''); r = await request(input, voice, model); }
     if (r.error && model === 'eleven_v3' && (r.error === 400 || r.error === 422 || /model/i.test(r.body || ''))) {
       console.error('[voice] v3 failed, falling back to v2:', r.error, r.body);
       v3Broken = true; model = 'eleven_multilingual_v2'; input = stripTags(text);
@@ -167,8 +168,8 @@ const RG = () => process.env.ELEVENLABS_RG_VOICE_ID || 'nPczCjzI2devNBz1zQrb'; /
 
 // Last Night in the Mansion's butler, Mortimer: an older, posh, polite British voice. Set ELEVENLABS_MN_VOICE_ID to change it.
 const MN = () => process.env.ELEVENLABS_MN_VOICE_ID || 'JBFqnCBsd6RMkjVDRZzb'; // "George"
-// Dolly, Shotgun's wedding planner: a big, bright, panicking voice. Set ELEVENLABS_SG_VOICE_ID to change it.
-const SG = () => process.env.ELEVENLABS_SG_VOICE_ID || 'AZnzlk1XvdvUeBnXmlld'; // "Domi"
+// Dolly, Shotgun's wedding planner: a worried, fast, slightly frantic voice. Set ELEVENLABS_SG_VOICE_ID to change it.
+const SG = () => process.env.ELEVENLABS_SG_VOICE_ID || 'FGY2WhTYpPnrIDTdsKH5'; // "Laura": young, quirky, easily rattled
 // Supervisor Brenda, Nothing to Declare's customs supervisor on the tannoy: a dry, confident British voice. Set ELEVENLABS_NTD_VOICE_ID to change it.
 const NTD = () => process.env.ELEVENLABS_NTD_VOICE_ID || 'Xb7hH8MSUJpSbSDYk0k2'; // "Alice"
 

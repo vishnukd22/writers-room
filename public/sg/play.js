@@ -30,7 +30,7 @@
   if (params.has('auto') && $('#jcode').value && $('#jname').value) setTimeout(() => $('#jform').requestSubmit(), 300);
   socket.on('kicked', () => { joined = null; $('#join').hidden = false; $('#app').hidden = true; $('#jerr').textContent = 'You were removed from the room.'; });
   socket.on('state', (s) => { W.syncClock(s.now); P = S; S = s; window.__S = s; if (P && P.phase !== s.phase) { releaseAll(); window.scrollTo(0, 0); if (['DRIVE', 'PIT', 'ENTRANCE', 'MAP'].includes(s.phase)) buzz([60, 40, 60]); } render(); });
-  socket.on('sg:pos', (p) => { pos = p; if (p.r != null) tilt = p.r; drawMap(); liftMeter(); });
+  socket.on('sg:pos', (p) => { pos = p; if (p.r != null) tilt = p.r; drawMap(); trayMeter(); });
   const send = (type, data = {}, cb) => socket.emit('act', { type, ...data }, (r) => { if (r?.error) toast(r.error); cb?.(r || {}); });
   const control = (k, v) => socket.emit('act', { type: 'in', k, v });
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 2600); }
@@ -51,9 +51,9 @@
   const me = () => S.me;
   const tv = (title, sub = '', ico = '📺') => `<div class="tv"><div class="ico">${ico}</div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const HELP = {
-    left: 'Slide to steer left. The further you slide, the harder it turns. Let go to straighten up.', right: 'Slide to steer right. The further you slide, the harder it turns. Let go to straighten up.', gas: 'Hold to go. Let go to coast.', brake: 'Hold to slow down and stop.',
+    left: 'A lever from 0 to full left. Slide it to turn the wheels left. It stays where you leave it, so slide it back to 0 to stop turning.', right: 'A lever from 0 to full right. Slide it to turn the wheels right. It stays where you leave it, so slide it back to 0 to stop turning.', gas: 'Hold to go. Let go to coast.', brake: 'Hold to slow down and stop.',
     gear: 'Tap to switch between Drive and Reverse.', nitro: 'Three boosts per stage. Use them on straights.', horn: 'Honk and slow cars ahead pull over.',
-    steer: 'Slide left or right to steer. The further you slide, the harder it turns. Let go to straighten up.',
+    steer: 'One lever, full left to full right. The further you slide, the harder it turns. It stays where you leave it, so slide it back to the middle to go straight.',
   };
   const NAME = { left: 'Left', right: 'Right', steer: 'Steering', gas: 'Gas', brake: 'Brake', gear: 'Gearbox', nitro: 'Nitro', horn: 'Horn' };
   const R = {
@@ -71,7 +71,7 @@
     },
     JOBS() {
       const m = me(); const k = S.stage?.key;
-      if (k === 'entrance') return ['jobs-ent', `<div class="myjob"><small>The Grand Entrance</small><h1>${m.side === 'R' ? 'Right side' : 'Left side'}</h1><p>You hold the ${m.side === 'R' ? 'right' : 'left'} side of the tray. When your side dips, hold LIFT. On the steps, everyone lifts together.</p></div>`];
+      if (k === 'entrance') return [`jobs-ent|${tiltReady()}`, `<div class="myjob"><small>The Grand Entrance</small><h1>Hold the tray</h1><p>Everyone holds the tray with their phone. Hold it flat. When the cake on the TV leans one way, tilt your phone the other way to keep it level.</p>${tiltAsk()}</div>`];
       const all = m.atoms || []; const atoms = all.includes('left') && all.includes('right') ? ['steer', ...all.filter((a) => a !== 'left' && a !== 'right')] : all;
       return [`jobs|${S.stage?.tok}`, `<div class="myjob"><small>${esc(S.stage?.title || '')}</small><h1>${esc(m.role || 'Passenger')}</h1>${atoms.map((a) => `<p><b>${NAME[a]}:</b> ${HELP[a]}</p>`).join('')}${k === 'jump' ? '<p><b>Everyone:</b> in the air, lean to keep the car level.</p>' : ''}<p class="hint">Starts when the TV says GO.</p></div>`];
     },
@@ -89,9 +89,12 @@
   // the driving controls: laid out for whatever this phone's job is.
   // One job: one big control, upright. Two or more: the phone goes sideways, steering on the left, everything else on the right.
   let upright = localStorage.getItem('sg:upright') === '1';
+  // the steering lever. It stays where you leave it.
+  // both: one lever, full left to full right. left / right: a lever from 0 to full, in that direction.
   function slider(mode) {
-    const lbl = mode === 'both' ? '<span class="lbl l">◀ LEFT</span><span class="lbl r">RIGHT ▶</span>' : mode === 'left' ? '<span class="lbl l">◀ LEFT</span>' : '<span class="lbl r">RIGHT ▶</span>';
-    return `<div class="slider s-${mode}" data-steer="${mode}"><div class="track">${lbl}<i class="knob"></i></div><small>Slide and hold. Let go to straighten up.</small></div>`;
+    const ends = mode === 'both' ? '<span class="end l">◀ LEFT</span><span class="end r">RIGHT ▶</span>' : mode === 'left' ? '<span class="end l">◀ FULL LEFT</span><span class="end r">0</span>' : '<span class="end l">0</span><span class="end r">FULL RIGHT ▶</span>';
+    const reset = mode === 'both' ? 'Straighten' : 'Back to 0';
+    return `<div class="lever s-${mode}" data-steer="${mode}"><div class="lv-top"><b class="lv-amt" id="lvAmt">STRAIGHT</b><button class="lv-reset" data-lv="reset" type="button">${reset}</button></div><div class="lv-track">${ends}<i class="lv-fill"></i><i class="lv-zero"></i><i class="lv-knob"></i></div><small>Slide to turn. It stays where you leave it.</small></div>`;
   }
   function driveScreen() {
     const m = me(); const k = S.stage?.key; const atoms = m.atoms || [];
@@ -108,49 +111,97 @@
     const body = steer ? `<div class="drive land"><div class="lcol">${slider(steer)}</div><div class="rcol">${[lean, pedals, smalls].filter(Boolean).join('')}</div></div>` : `<div class="drive land flat">${[lean, pedals, smalls].filter(Boolean).join('')}</div>`;
     return [key, `${body}<div class="rotate"><div class="ph">📱</div><h2>Turn your phone sideways</h2><p>You have ${groups} controls this stage. Steering goes on the left, the rest on the right.</p><button class="btn ghost" data-a="upright">My phone won't turn. Keep it upright.</button></div>`];
   }
-  // the steering slider: where your finger is decides how hard the car turns, and letting go springs it back
-  const sl = { el: null, id: null, mode: null, v: 0, sent: { left: -1, right: -1 }, t: 0, timer: null };
+  // the lever: v is -1 (full left) to 1 (full right). It is remembered, so a redraw never loses it.
+  const sl = { id: null, v: 0, mode: null, tok: null, sent: { left: -1, right: -1 }, t: 0, timer: null };
+  const lv = () => main.querySelector('.lever');
   function sendSteer(force = false) {
-    const l = sl.mode === 'right' ? 0 : Math.max(0, -sl.v); const r = sl.mode === 'left' ? 0 : Math.max(0, sl.v);
+    const l = Math.max(0, -sl.v); const r = Math.max(0, sl.v);
     const now = performance.now();
     if (!force && now - sl.t < 45) { clearTimeout(sl.timer); sl.timer = setTimeout(() => sendSteer(true), 50); return; }
-    sl.t = now;
-    const q = (x) => Math.round(x * 20) / 20;
-    if (sl.mode !== 'right' && q(l) !== sl.sent.left) { sl.sent.left = q(l); control('left', q(l)); }
-    if (sl.mode !== 'left' && q(r) !== sl.sent.right) { sl.sent.right = q(r); control('right', q(r)); }
+    sl.t = now; const q = (x) => Math.round(x * 20) / 20;
+    if (sl.mode !== 'right' && (force || q(l) !== sl.sent.left)) { sl.sent.left = q(l); control('left', q(l)); }
+    if (sl.mode !== 'left' && (force || q(r) !== sl.sent.right)) { sl.sent.right = q(r); control('right', q(r)); }
   }
-  function placeKnob(el, v, mode, springy) {
-    const knob = el.querySelector('.knob'); if (!knob) return;
-    const pos = mode === 'both' ? 50 + v * 50 : mode === 'left' ? 100 + v * 100 : v * 100; // v is -1..0 for left-only, 0..1 for right-only
-    knob.style.transition = springy ? 'left .18s cubic-bezier(.3,1.6,.5,1)' : 'none'; knob.style.left = `${Math.max(0, Math.min(100, pos))}%`;
-    el.style.setProperty('--amt', Math.abs(v).toFixed(2)); el.classList.toggle('turning', Math.abs(v) > 0.04);
+  function drawLever() {
+    const el = lv(); if (!el) return; const mode = el.dataset.steer; const v = sl.v;
+    // where 0 sits on the track, and where the knob is now
+    const zero = mode === 'both' ? 50 : mode === 'left' ? 100 : 0;
+    const at = mode === 'both' ? 50 + v * 50 : mode === 'left' ? 100 + v * 100 : v * 100;
+    const knob = el.querySelector('.lv-knob'); const fill = el.querySelector('.lv-fill'); const z = el.querySelector('.lv-zero');
+    knob.style.left = `${at}%`; z.style.left = `${zero}%`;
+    fill.style.left = `${Math.min(zero, at)}%`; fill.style.width = `${Math.abs(at - zero)}%`;
+    const pct = Math.round(Math.abs(v) * 100); const amt = el.querySelector('.lv-amt');
+    amt.textContent = pct < 4 ? 'STRAIGHT' : `${v < 0 ? '◀ LEFT' : 'RIGHT ▶'} ${pct}%`;
+    el.classList.toggle('turning', pct >= 4);
+  }
+  function syncLever() {
+    // a new stage, or a new job: the lever starts straight
+    const el = lv(); const tok = S?.stage?.tok || null;
+    if (sl.tok !== tok) { sl.tok = tok; sl.v = 0; sl.sent = { left: -1, right: -1 }; }
+    if (!el) return; sl.mode = el.dataset.steer; drawLever();
   }
   function steerAt(e) {
-    const tr = sl.el.querySelector('.track').getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - tr.left) / tr.width));
+    const el = lv(); if (!el) return; const tr = el.querySelector('.lv-track').getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (e.clientX - tr.left) / tr.width));
     let v = sl.mode === 'both' ? f * 2 - 1 : sl.mode === 'left' ? f - 1 : f;
-    if (Math.abs(v) < 0.06) v = 0; // a little dead zone in the middle
-    if (Math.abs(v - sl.v) > 0.18) buzz(6);
-    sl.v = v; placeKnob(sl.el, v, sl.mode, false); sendSteer();
+    if (Math.abs(v) < 0.05) v = 0; // a little dead zone at straight
+    if (Math.round(v * 10) !== Math.round(sl.v * 10)) buzz(5);
+    sl.v = v; drawLever(); sendSteer();
   }
   main.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('.slider'); if (!el || sl.id != null) return; e.preventDefault();
-    try { el.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
-    sl.el = el; sl.id = e.pointerId; sl.mode = el.dataset.steer; el.classList.add('down'); steerAt(e);
+    if (e.target.closest('[data-lv="reset"]')) { e.preventDefault(); sl.v = 0; drawLever(); sendSteer(true); buzz([10, 30, 10]); return; }
+    const tr = e.target.closest('.lv-track'); if (!tr || sl.id != null) return; e.preventDefault();
+    try { tr.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+    sl.id = e.pointerId; sl.mode = lv().dataset.steer; lv().classList.add('down'); steerAt(e);
   });
-  main.addEventListener('pointermove', (e) => { if (e.pointerId === sl.id && sl.el) steerAt(e); });
+  main.addEventListener('pointermove', (e) => { if (e.pointerId === sl.id) steerAt(e); });
   const steerUp = (e) => { if (e.pointerId !== sl.id) return; letGo(); };
-  function letGo() { if (!sl.el) { sl.id = null; return; } sl.el.classList.remove('down'); sl.v = 0; placeKnob(sl.el, 0, sl.mode, true); sendSteer(true); sl.id = null; sl.el = null; }
+  // letting go just ends the drag: the lever stays put
+  function letGo() { sl.id = null; lv()?.classList.remove('down'); }
   main.addEventListener('pointerup', steerUp); main.addEventListener('pointercancel', steerUp); main.addEventListener('lostpointercapture', steerUp);
   main.addEventListener('click', (e) => { if (e.target.closest('[data-a="upright"]')) { upright = true; localStorage.setItem('sg:upright', '1'); screenKey = null; render(); } });
-  function entranceScreen() {
-    const m = me();
-    return [`ent|${m.side}`, `<div class="ent"><div class="sidelbl">${m.side === 'R' ? 'RIGHT' : 'LEFT'} SIDE</div><div class="tmeter"><i id="tilt"></i><span>${m.side === 'R' ? '' : '◀ your side'}</span><span>${m.side === 'R' ? 'your side ▶' : ''}</span></div><p id="dip" class="dip"></p><button class="pad lift" data-k="lift">LIFT<small>hold</small></button></div>`];
+  // ---------------------------------------------------------------- the finale: your phone is the tray
+  const TL = { on: false, asked: false, got: false, v: 0, sent: 99, t: 0, fallback: false };
+  const tiltNeedsTap = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  function onOrient(e) {
+    if (e.gamma == null && e.beta == null) return;
+    const ang = (screen.orientation && screen.orientation.angle) || Number(window.orientation) || 0;
+    const g = ang === 90 ? e.beta : ang === -90 || ang === 270 ? -e.beta : e.gamma;
+    TL.got = true; TL.v = Math.max(-1, Math.min(1, (Number(g) || 0) / 30));
+    if (Math.abs(TL.v) < 0.06) TL.v = 0;
+    const now = performance.now();
+    if (S?.phase === 'ENTRANCE' && (Math.abs(TL.v - TL.sent) >= 0.05 || now - TL.t > 400) && now - TL.t > 90) { TL.t = now; TL.sent = Math.round(TL.v * 20) / 20; control('tilt', TL.sent); }
+    trayMeter();
   }
-  function liftMeter() {
-    if (S?.phase !== 'ENTRANCE') return; const i = $('#tilt'); if (!i) return;
-    i.style.left = `${Math.max(3, Math.min(97, 50 + tilt * 90))}%`;
-    const mine = me().side === 'R' ? tilt > 0.08 : tilt < -0.08; const d = $('#dip'); if (d) { d.textContent = mine ? 'YOUR SIDE IS DIPPING! LIFT!' : ''; d.classList.toggle('on', mine); }
-    if (mine && !liftMeter.b) { liftMeter.b = true; buzz(80); } if (!mine) liftMeter.b = false;
+  function startTilt() {
+    if (TL.on) return; TL.on = true; addEventListener('deviceorientation', onOrient);
+    setTimeout(() => { if (!TL.got) { TL.fallback = true; screenKey = null; render(); } }, 2500); // no sensor: use the buttons
+  }
+  async function askTilt() {
+    TL.asked = true;
+    try { if (tiltNeedsTap()) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { TL.fallback = true; screenKey = null; render(); return; } } startTilt(); } catch (e) { TL.fallback = true; }
+    screenKey = null; render();
+  }
+  const tiltReady = () => TL.fallback || (TL.on && (!tiltNeedsTap() || TL.asked));
+  function tiltAsk() {
+    if (tiltReady()) return TL.fallback ? '<p class="hint">No motion sensor found, so you get buttons instead.</p>' : '<p class="okline">✓ Tilt is on. Hold your phone flat, like a tray.</p>';
+    return '<button class="btn primary big" data-a="tilton">Turn on tilt</button><p class="hint">Your phone asks once. Tap Allow.</p>';
+  }
+  function entranceScreen() {
+    if (!tiltNeedsTap() && !TL.on && !TL.fallback) startTilt();
+    const ready = tiltReady();
+    const ctl = TL.fallback ? '<div class="tiltbtns"><button class="pad lean-l" data-k="tilt" data-v="-1">◀ TILT</button><button class="pad lean-r" data-k="tilt" data-v="1">TILT ▶</button></div>' : '';
+    return [`ent|${ready}|${TL.fallback}`, `<div class="ent"><div class="sidelbl">YOU ARE HOLDING THE TRAY</div>
+      <div class="traybox"><div class="tray" id="tray"><span class="cakei">🎂</span></div><div class="mine"><i id="myTilt"></i></div><small>Top: the cake on the TV. Bottom: your phone.</small></div>
+      <p id="dip" class="dip"></p>${ready ? ctl : tiltAsk()}</div>`];
+  }
+  function trayMeter() {
+    if (S?.phase !== 'ENTRANCE') return; const t = $('#tray'); if (!t) return;
+    t.style.transform = `rotate(${Math.round(tilt * 40)}deg)`;
+    const m = $('#myTilt'); if (m) m.style.left = `${Math.max(3, Math.min(97, 50 + TL.v * 47))}%`;
+    const d = $('#dip'); const bad = Math.abs(tilt) > 0.12;
+    if (d) { d.textContent = bad ? (tilt > 0 ? 'Leaning right! Tilt your phone LEFT' : 'Leaning left! Tilt your phone RIGHT') : ''; d.classList.toggle('on', bad); }
+    if (bad && !trayMeter.b) { trayMeter.b = true; buzz(80); } if (!bad) trayMeter.b = false;
   }
 
   // ---------------------------------------------------------------- the navigator's map: heading up, the road ahead, and what's on it
@@ -226,7 +277,7 @@
   function topHtml() {
     const m = me(); const ph = S.phase;
     const cake = ['DRIVE', 'PIT', 'RESULT', 'ENTRANCE', 'JOBS', 'MAP'].includes(ph) ? `<span class="cake">🎂 ${Math.round(S.cake)}%</span>` : '';
-    const role = ['DRIVE', 'JOBS'].includes(ph) && m.role ? `<span class="role">${esc(m.role)}</span>` : ph === 'ENTRANCE' ? `<span class="role">${m.side === 'R' ? 'Right' : 'Left'} side</span>` : '';
+    const role = ['DRIVE', 'JOBS'].includes(ph) && m.role ? `<span class="role">${esc(m.role)}</span>` : ph === 'ENTRANCE' ? '<span class="role">The tray</span>' : '';
     return `<div class="who" style="--c:${m.color}">${W.bust(m, 'sm')}<b>${esc(m.name)}</b></div>${role}${cake}`;
   }
   function render() {
@@ -235,12 +286,14 @@
     mount(top, topHtml());
     const [key, html] = (R[S.phase] || (() => ['x', '']))();
     if (key !== screenKey) { screenKey = key; releaseAll(); main.innerHTML = html; main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); }
+    syncLever();
     if (S.phase === 'PIT') startPit();
     drawMap();
   }
   addEventListener('resize', drawMap);
   main.addEventListener('click', (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'tilton') { askTilt(); return; }
     if (a === 'start') send('start'); if (a === 'again') send('again'); if (a === 'menu') send('menu');
     if (a === 'addBot') send('addBot'); if (a === 'removeBots') send('removeBots');
     if (a === 'bust') { send('bust', { n: Number(b.dataset.n) }); buzz(10); }
