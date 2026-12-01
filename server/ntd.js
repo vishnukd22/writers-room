@@ -107,19 +107,20 @@ class NothingToDeclare {
   async makeCue(text, opts = {}) {
     let audioId = null;
     if (voice.enabled()) audioId = await Promise.race([this.prefetch(text, opts.urgent !== false), new Promise((r) => setTimeout(() => r(null), opts.maxWait || 7000))]);
-    return { id: uid(), text: strip(text), audio: audioId ? `/audio/${audioId}` : null, kind: 'host', mood: opts.mood || 'calm', hall: true };
+    return { id: uid(), text: strip(text), audio: audioId ? `/audio/${audioId}` : null, kind: 'host', mood: opts.mood || 'calm', hall: false }; // no echo effect: routing the voice through it made it stutter on some TVs
   }
   async say(g, text, opts = {}) {
     if (!strip(text)) return 'empty';
+    this.cueSeq = (this.cueSeq || 0) + 1;
     const cue = await this.makeCue(text, opts); this.guard(g);
     this.cue = cue; this.cueDone = null; this.sync(); this.progress();
     const est = this.estimate(text);
-    const r = await this.wait(cue.audio ? est * 1.7 + 3000 : est * 1.5 + 1500, () => this.cueDone === cue.id);
+    const r = await this.wait(cue.audio ? est * 1.7 + 3000 : est * 1.5 + 1500, () => this.cueDone === cue.id || this.cue !== cue); // a newer line took over: stop waiting for this one
     this.guard(g);
     if (this.cue === cue) { this.cue = null; this.sync(); }
     return r;
   }
-  async sayOver(g, text, opts = {}) { if (!strip(text)) return; const cue = await this.makeCue(text, { maxWait: 1500, ...opts }); if (g !== this.runId) return; this.cue = cue; this.sync(); }
+  async sayOver(g, text, opts = {}) { if (!strip(text)) return; const seq = (this.cueSeq = (this.cueSeq || 0) + 1); const cue = await this.makeCue(text, { maxWait: 1500, ...opts }); if (g !== this.runId || seq !== this.cueSeq) return; this.cue = cue; this.check(); this.sync(); }
   cueFinished(id) { this.cueDone = id; if (this.cue && this.cue.id === id) this.cue = null; this.check(); }
   prefetchAll() {
     if (this.madeAll) return; this.madeAll = true;
@@ -168,6 +169,7 @@ class NothingToDeclare {
     const n = this.players.length;
     this.rounds = n <= 3 ? Math.min(6, n * 2) : n; // everyone works the desk once (twice each with 2 or 3 players)
     this.order = shuffle(this.players.map((p) => p.id));
+    this.roundLines = {}; // the first round's opening line is recorded during the welcome (prefetched in run)
     for (const p of this.players) Object.assign(p, { cash: START_CASH, delta: 0, cover: null, offer: null, take: [], bribe: 0, packed: false, bag: null, lucky: false, stats: { smuggled: 0, through: 0, fines: 0, comp: 0, bribesPaid: 0, bribesTaken: 0, caught: 0, catches: 0, collected: 0, wrong: 0, barked: 0, biggestBribe: 0 } });
     const g = ++this.runId; this.startWatchdog(g);
     this.run(g).catch((e) => { if (!(e instanceof Cancelled)) { console.error('ntd run error', e); this.finishGame(); } });
@@ -192,6 +194,7 @@ class NothingToDeclare {
   // ------------------------------------------------------------ the night
   async run(g) {
     this.skipIntro = false; this.setPhase('INTRO', { step: 'welcome' }); this.sfx('ntd-chime');
+    this.prefetch(this.roundLine(0), true);
     await this.say(g, SAY.welcome, { mood: 'calm' });
     // the first player can skip the explanation
     if (!this.skipIntro) { this.setPhase('INTRO', { step: 'rules' }); await this.say(g, this.taught ? SAY.rulesShort : SAY.rules, { mood: 'calm' }); }
@@ -217,9 +220,9 @@ class NothingToDeclare {
     this.lucky = lucky;
     for (const p of trav) this.deal(p, p.id === lucky);
     for (const p of this.players) p.delta = 0;
-    const off = this.P(this.officer);
     this.setPhase('ROUND', { last: r === this.rounds - 1 }); this.sfx('ntd-chime');
-    await this.say(g, `${r === this.rounds - 1 ? `${SAY.lastRound} ` : ''}${fill(pick(SAY.officer), { name: off.name, n: SAY.searches[this.searches] })}`, { mood: 'calm' });
+    await this.say(g, this.roundLine(r), { mood: 'calm' });
+    if (r + 1 < this.rounds) this.prefetch(this.roundLine(r + 1), true); // next round's opening, recorded while this one plays
     // packing
     this.setPhase('PACK', {}, PACK_T);
     this.sayOver(g, lucky ? `${pick(SAY.pack)} ${fill(SAY.underdog, { name: this.P(lucky).name })}` : pick(SAY.pack));
@@ -228,7 +231,6 @@ class NothingToDeclare {
     for (const p of this.travellers()) if (!p.packed) this.zip(p);
     // the bags, in a random order, and Brenda's lines for each, made while the belt runs
     this.bags = shuffle(this.travellers().map((p) => p.bag));
-    for (const b of this.bags) { b.deskLine = fill(pick(SAY.desk), { name: this.P(b.pid).name, kg: b.kg }) + (b.bribe ? ` ${fill(pick(SAY.bribe), { amt: aed(b.bribe) })}` : ''); this.prefetch(b.deskLine); }
     this.setPhase('BELT', {}); this.sfx('ntd-belt'); this.later(this.runId, ms(1.6), () => this.sfx('ntd-xray'));
     await this.pause(g, 3);
     for (const b of this.bags) await this.desk(g, b);
@@ -236,6 +238,15 @@ class NothingToDeclare {
     this.setPhase('SCORES', { last: r === this.rounds - 1 }); this.sfx('ntd-chime');
     await this.say(g, pick(SAY.scores), { mood: 'calm' });
     await this.pause(g, 4);
+  }
+  // the line that opens a round: who's on the desk and how many searches they get. Picked once, so it can be recorded early
+  roundLine(r) {
+    this.roundLines = this.roundLines || {};
+    if (!this.roundLines[r]) {
+      const off = this.P(this.order[r % this.order.length]); const n = searchesFor(this.players.length - 1);
+      this.roundLines[r] = `${r === this.rounds - 1 ? `${SAY.lastRound} ` : ''}${fill(pick(SAY.officer), { name: off?.name || '', n: SAY.searches[n] })}`;
+    }
+    return this.roundLines[r];
   }
   // zipping a suitcase fixes what's in it and how heavy it is
   zip(p) {
@@ -246,6 +257,7 @@ class NothingToDeclare {
     const kg = Math.round((10 + p.cover.reduce((s, it) => s + it.kg, 0) + Math.random() * 4 + take.reduce((s) => s + 2.5 + Math.random() * 3, 0)) * 10) / 10;
     const bribe = clamp(Math.round((p.bribe || 0) / BRIBE_STEP) * BRIBE_STEP, 0, Math.min(BRIBE_MAX, Math.max(0, p.cash)));
     p.bag = { id: uid(), pid: p.id, cover: p.cover, take, value, kg, bribe, sniff: null, call: null, result: null };
+    p.bag.deskLine = fill(pick(SAY.desk), { name: p.name, kg }) + (bribe ? ` ${fill(pick(SAY.bribe), { amt: aed(bribe) })}` : ''); this.prefetch(p.bag.deskLine, true); // recorded now, ready at the desk
     p.packed = true; this.sync(); this.check();
   }
   async desk(g, b) {
@@ -266,6 +278,7 @@ class NothingToDeclare {
       // no decision: if the remaining searches would cover everyone left, search; otherwise wave
       b.call = 'wave'; b.auto = true; this.sayOver(g, pick(SAY.timeout));
     }
+    this.prefetch(this.lineFor(b, b.bribe), true);
     if (b.call === 'search') { this.searchesLeft--; this.sfx('ntd-stamp'); this.setPhase('DESK', { step: 'flagged' }); await this.say(g, pick(SAY.search), { mood: 'suspicious', maxWait: 2500 }); }
     else { this.sfx('ntd-stamp'); this.setPhase('DESK', { step: 'cleared' }); await this.say(g, pick(SAY.wave), { mood: 'calm', maxWait: 2500 }); }
     await this.pause(g, 0.8);
@@ -293,23 +306,34 @@ class NothingToDeclare {
     await this.say(g, SAY.revealIntro, { mood: 'calm' });
     const off = this.P(this.officer);
     for (const b of this.bags) {
-      const p = this.P(b.pid); const n = b.take.length; const what = n ? this.listOf(b.take) : 'nothing';
-      let line; let kind;
+      const p = this.P(b.pid); const n = b.take.length; let kind;
       if (b.call === 'search') {
-        if (n) { kind = 'caught'; const fine = Math.round((b.take.reduce((t, it) => t + it.base, 0) * FINE) / 100) * 100; /* the lucky break pays more, but the fine doesn't grow with it */ p.cash -= fine; off.cash += fine; p.delta -= fine; off.delta += fine; b.result = { kind, fine }; p.stats.caught++; p.stats.fines += fine; off.stats.catches++; off.stats.collected += fine; line = fill(pick(SAY.caught), { name: p.name, what, amt: aed(fine) }); }
-        else { kind = 'wrongly'; p.cash += COMP; off.cash -= COMP; p.delta += COMP; off.delta -= COMP; b.result = { kind, comp: COMP }; p.stats.comp += COMP; off.stats.wrong++; line = fill(pick(SAY.wrongly), { name: p.name, amt: aed(COMP) }); }
+        if (n) { kind = 'caught'; const fine = this.fineOf(b); p.cash -= fine; off.cash += fine; p.delta -= fine; off.delta += fine; b.result = { kind, fine }; p.stats.caught++; p.stats.fines += fine; off.stats.catches++; off.stats.collected += fine; }
+        else { kind = 'wrongly'; p.cash += COMP; off.cash -= COMP; p.delta += COMP; off.delta -= COMP; b.result = { kind, comp: COMP }; p.stats.comp += COMP; off.stats.wrong++; }
       } else {
         const paid = Math.min(b.bribe, Math.max(0, p.cash + (n ? b.value : 0)));
-        if (n) { kind = 'smuggled'; p.cash += b.value; p.delta += b.value; p.stats.smuggled += b.value; p.stats.through += n; line = fill(pick(SAY.smuggled), { name: p.name, what, amt: aed(b.value) }); }
-        else { kind = 'clean'; line = paid ? fill(SAY.cleanBribe, { name: p.name, amt: aed(paid) }) : fill(pick(SAY.cleanWave), { name: p.name }); }
-        if (paid) { p.cash -= paid; off.cash += paid; p.delta -= paid; off.delta += paid; p.stats.bribesPaid += paid; off.stats.bribesTaken += paid; if (n) line += ` ${fill(SAY.smuggledBribe, { amt: aed(paid) })}`; }
+        if (n) { kind = 'smuggled'; p.cash += b.value; p.delta += b.value; p.stats.smuggled += b.value; p.stats.through += n; } else kind = 'clean';
+        if (paid) { p.cash -= paid; off.cash += paid; p.delta -= paid; off.delta += paid; p.stats.bribesPaid += paid; off.stats.bribesTaken += paid; }
         b.result = { kind, paid };
       }
+      // the same words Brenda recorded while the bag was at the desk, so there's no wait for her voice
+      const line = this.lineFor(b, b.result.paid || 0);
       if (b.bribe > p.stats.biggestBribe) p.stats.biggestBribe = b.bribe;
       this.setPhase('REVEAL', { step: 'bag', bag: b.id }); this.sfx(kind === 'caught' ? 'ntd-alarm' : kind === 'smuggled' ? 'ntd-cash' : kind === 'wrongly' ? 'ntd-laugh' : 'ntd-zip');
-      await this.say(g, line, { mood: kind === 'caught' ? 'gotcha' : kind === 'smuggled' || kind === 'wrongly' ? 'sigh' : 'calm' });
+      await this.say(g, line, { mood: kind === 'caught' ? 'gotcha' : kind === 'smuggled' || kind === 'wrongly' ? 'sigh' : 'calm', maxWait: 4000 });
       await this.pause(g, 1);
     }
+  }
+  // what Brenda says when a bag is opened. Worked out (and recorded) as soon as the officer decides
+  fineOf(b) { return Math.round((b.take.reduce((t, it) => t + it.base, 0) * FINE) / 100) * 100; } // the lucky break pays more, but the fine doesn't grow with it
+  lineFor(b, paid) {
+    const p = this.P(b.pid); const n = b.take.length; const what = n ? this.listOf(b.take) : 'nothing';
+    if (b.v == null) b.v = Math.floor(Math.random() * 6);
+    const pk = (arr) => arr[b.v % arr.length];
+    if (b.call === 'search') return n ? fill(pk(SAY.caught), { name: p.name, what, amt: aed(this.fineOf(b)) }) : fill(pk(SAY.wrongly), { name: p.name, amt: aed(COMP) });
+    let line = n ? fill(pk(SAY.smuggled), { name: p.name, what, amt: aed(b.value) }) : paid ? fill(SAY.cleanBribe, { name: p.name, amt: aed(paid) }) : fill(pk(SAY.cleanWave), { name: p.name });
+    if (n && paid) line += ` ${fill(SAY.smuggledBribe, { amt: aed(paid) })}`;
+    return line;
   }
   listOf(items) {
     const names = items.map((it) => it.name.replace(/^(A|An) /, (m) => m.toLowerCase()));

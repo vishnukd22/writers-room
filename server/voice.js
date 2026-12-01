@@ -69,7 +69,7 @@ async function request(text, voice, model, speed) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 30000);
   try {
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
+    const res = await fetch(`${process.env.ELEVENLABS_BASE || 'https://api.elevenlabs.io'}/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, {
       method: 'POST', signal: ctrl.signal,
       headers: { 'xi-api-key': KEY(), 'content-type': 'application/json', accept: 'audio/mpeg' },
       body: JSON.stringify((() => { const vs = {}; if (speed && speed !== 1) vs.speed = speed; if (voice === MN() && model === 'eleven_v3' && process.env.ELEVENLABS_MN_STABILITY !== 'off') vs.stability = Number(process.env.ELEVENLABS_MN_STABILITY || 0); if (voice === SG() && model === 'eleven_v3' && process.env.ELEVENLABS_SG_STABILITY !== 'off') vs.stability = Number(process.env.ELEVENLABS_SG_STABILITY || 0); /* 0 is v3's loosest, least polished setting */ return Object.keys(vs).length ? { text, model_id: model, voice_settings: vs } : { text, model_id: model }; })()),
@@ -93,8 +93,10 @@ async function synth(text, voice, urgent, fast, speed, key) {
     }
     let model = v3Broken ? 'eleven_multilingual_v2' : MODEL();
     let input = model === 'eleven_v3' ? text : stripTags(text);
-    let r = await request(input, voice, model, speed);
-    if (r.error && speed && speed !== 1 && (r.error === 400 || r.error === 422)) { console.error('[voice] speed refused, using normal speed:', r.body || ''); r = await request(input, voice, model); }
+    // ElevenLabs' v3 model has no speed setting, so speed only goes to the other models
+    const sp = model === 'eleven_v3' ? undefined : speed;
+    let r = await request(input, voice, model, sp);
+    if (r.error && sp && sp !== 1 && (r.error === 400 || r.error === 422)) { console.error('[voice] speed refused, using normal speed:', r.body || ''); r = await request(input, voice, model); }
     if (r.error && model === 'eleven_v3' && (r.error === 400 || r.error === 422 || /model/i.test(r.body || ''))) {
       console.error('[voice] v3 failed, falling back to v2:', r.error, r.body);
       v3Broken = true; model = 'eleven_multilingual_v2'; input = stripTags(text);

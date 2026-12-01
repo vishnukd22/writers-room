@@ -99,15 +99,16 @@ class LandGrab {
   }
   async say(g, text, opts = {}) {
     if (!strip(text)) return 'empty';
+    this.cueSeq = (this.cueSeq || 0) + 1;
     const cue = await this.makeCue(text, opts); this.guard(g);
     this.cue = cue; this.cueDone = null; this.sync();
     const est = this.estimate(text);
-    const r = await this.wait(cue.audio ? est * 1.8 + 5000 : est + 1200, () => this.cueDone === cue.id);
+    const r = await this.wait(cue.audio ? est * 1.8 + 5000 : est + 1200, () => this.cueDone === cue.id || this.cue !== cue); // a newer line took over: stop waiting for this one
     this.guard(g);
     if (this.cue === cue) { this.cue = null; this.sync(); }
     return r;
   }
-  async sayOver(g, text, opts = {}) { if (!strip(text)) return; const cue = await this.makeCue(text, { maxWait: 2500, ...opts }); if (g !== this.runId) return; this.cue = cue; this.sync(); }
+  async sayOver(g, text, opts = {}) { if (!strip(text)) return; const seq = (this.cueSeq = (this.cueSeq || 0) + 1); const cue = await this.makeCue(text, { maxWait: 2500, ...opts }); if (g !== this.runId || seq !== this.cueSeq) return; this.cue = cue; this.check(); this.sync(); }
   cueFinished(id) { this.cueDone = id; if (this.cue && this.cue.id === id) this.cue = null; this.check(); }
   pause(g, s) { return this.wait(ms(s)).then(() => this.guard(g)); }
 
