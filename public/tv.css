@@ -505,3 +505,8 @@ body.nocap #caption { display: none; }
 .uprow.dead b { color: var(--red); }
 .scene { position: relative; }
 .menubtn { margin-top: .6rem; background: rgba(246,234,212,.12); color: var(--cream); border: 2px solid rgba(246,234,212,.35); border-radius: 12px; padding: .5rem 1.2rem; font-weight: 800; font-size: 1rem; }
+
+/* Fonts: Young Serif titles, Schibsted Grotesk for everything you read, Courier Prime for script pages */
+:root { --ui: 'Schibsted Grotesk Variable', system-ui, sans-serif; --display: 'Young Serif', Georgia, serif; --hand: 'Young Serif', Georgia, serif; }
+html { font-synthesis: style; } /* never fake a bold: the display fonts only come in one weight */
+.gate-title, .big, .huge, .titlecard, .reel, .castcard h2, .epcard .t, .castbig .nm, .votecard .nm, .cutclap, .charcard2 .cname, .rating, h1, h2 { font-family: var(--display); font-weight: 400; }

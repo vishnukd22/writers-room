@@ -87,6 +87,9 @@ app.get('/voice-check', async (req, res) => { try { res.json(await voice.status(
 app.use('/fonts/pixelify', express.static(path.join(NM, '@fontsource', 'pixelify-sans'), { maxAge: '30d' }));
 app.use('/fonts/bricolage', express.static(path.join(NM, '@fontsource', 'bricolage-grotesque'), { maxAge: '30d' }));
 app.use('/fonts/fell', express.static(path.join(NM, '@fontsource', 'im-fell-english'), { maxAge: '30d' }));
+// Any installed font package: /fonts/pkg/<name>/... and /fonts/vpkg/<name>/... (variable fonts)
+app.use('/fonts/pkg', express.static(path.join(NM, '@fontsource'), { maxAge: '30d' }));
+app.use('/fonts/vpkg', express.static(path.join(NM, '@fontsource-variable'), { maxAge: '30d' }));
 // Pictures and music can be cached for days. Code is always checked for updates, so a new upload shows up at once.
 // three.js for Shotgun's 3D world
 app.use('/vendor/three', express.static(path.join(NM, 'three'), { maxAge: '30d' }));

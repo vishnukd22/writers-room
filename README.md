@@ -21,7 +21,7 @@ Each night plays 5 of these 7 rooms. In round two of some rooms one player is se
 
 The finale is **The Collapse**: every room again, fast, while the house falls down. Jump scares hit the TV and every phone at once (lights out, a fake "connection lost", a face); people caught in a room get a scare on their own phone. The first player picks Mild, Spooky or Nightmare in the lobby. Mortimer uses the expressive voice model with acting directions, and the TV adds a hall echo. `ELEVENLABS_MN_STABILITY` (0, 0.5 or 1, default 0) sets how theatrical he is; `off` turns it off.
 
-The pixel art, 8-bit music and sounds are from the Ninja Adventure pack by Pixel-boy and AAA (CC0, https://pixel-boy.itch.io/ninja-adventure-asset-pack). The pixel font is Pixelify Sans (SIL Open Font License). The painted rooms are in `server/mn-rooms2.js`; the older rooms are still in `server/mn-rooms.js` and `server/mn-px.js`.
+The pixel art, 8-bit music and sounds are from the Ninja Adventure pack by Pixel-boy and AAA (CC0, https://pixel-boy.itch.io/ninja-adventure-asset-pack). The fonts are Jersey 15 for titles and Pixelify Sans for text (both SIL Open Font License). The painted rooms are in `server/mn-rooms2.js`; the older rooms are still in `server/mn-rooms.js` and `server/mn-px.js`.
 
 The old Writers' Room still works at `/tv/writers`, but it is no longer on the game menu.
 
@@ -166,6 +166,18 @@ The TV draws the game in 3D, so use a laptop or computer that's not too old for 
 ### Testing Shotgun on your own
 
 Open `/tv/shotgun?test` on the TV. The lobby then has **Add bot**, **Fill to 4**, **No bots** and **Start** buttons. Bots do their jobs well, so join on your phone and see how you compare.
+
+## Fonts
+
+Each game has its own look. All are free fonts (SIL Open Font License), installed with `npm install` and served from `/fonts/pkg/<name>` and `/fonts/vpkg/<name>` (variable fonts), so nothing loads from Google.
+
+- Writers' Room: Young Serif for titles, Schibsted Grotesk for text, Courier Prime for script pages.
+- Land Grab: Besley for titles and the narrator, Public Sans for text, Courier Prime for the files.
+- BID-COIN!: Ultra (old wood type, in capitals) for signs and prices, Barlow Semi Condensed for text.
+- Last Night in the Mansion: Jersey 15 for titles, Pixelify Sans for text.
+- RIGGED!: Shrikhand and Baloo 2.
+- Nothing to Declare: Chakra Petch for titles, Hanken Grotesk for text, Courier Prime for forms and money.
+- Shotgun: Tektur in capitals for signs, buttons and the dashboard (its % sign comes from Overpass), Overpass for Dolly's lines and other text.
 
 ## Put it online (Render, free)
 

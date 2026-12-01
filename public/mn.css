@@ -1,7 +1,7 @@
 /* Last Night in the Mansion: palette, type and the room widgets (shared by the TV and the phones) */
 :root {
   --ink: #0D0A12; --velvet: #2B1830; --velvet2: #3B2342; --wax: #F3E6C4; --wax2: #CDBF9F; --flame: #FFB443; --ecto: #8FF0D6; --blood: #C0262D;
-  --fell: 'IM Fell English', Georgia, serif; --ui: 'Inter Variable', Inter, system-ui, sans-serif;
+  --fell: 'Jersey 15', 'PX', monospace; --ui: 'PX', system-ui, sans-serif; /* Jersey 15 titles, Pixelify Sans text */
 }
 [hidden] { display: none !important; }
 html, body { background: var(--ink); color: var(--wax); font-family: var(--ui); }
@@ -194,3 +194,5 @@ html, body { background: var(--ink); color: var(--wax); font-family: var(--ui); 
 .dpan.st-look, .dpan.st-gust { border-color: var(--blood); background: rgba(192, 38, 45, .3); }
 .w-door .freeze { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 400 5em var(--fell); color: #fff; text-shadow: 0 0 30px var(--ecto); animation: popin .3s; pointer-events: none; }
 @keyframes popin { from { transform: scale(.4); opacity: 0; } }
+
+html { font-synthesis: none; } /* the pixel fonts have no bold or slanted version, and a faked one is hard to read */

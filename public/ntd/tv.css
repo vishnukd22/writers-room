@@ -2,7 +2,7 @@
 :root {
   --teal: #1F7A78; --teal-d: #0F4A4C; --mustard: #E9A93A; --coral: #E4573D; --cream: #F3E6CC; --paper: #FBF3E2; --ink: #1E2A33; --ink-2: #33414C;
   --green: #2E8B57; --red: #C8332B; --blue: #2B4FA8;
-  --head: 'Shrikhand', Georgia, serif; --ui: 'Bricolage Grotesque', system-ui, sans-serif; --type: 'Courier Prime', 'Courier New', monospace;
+  --head: 'Chakra Petch', system-ui, sans-serif; --ui: 'Hanken Grotesk Variable', system-ui, sans-serif; --type: 'Courier Prime', 'Courier New', monospace;
 }
 * { box-sizing: border-box; }
 html { font-size: clamp(11px, 1.05vw, 26px); }
@@ -335,3 +335,6 @@ body[data-phase="LOBBY"] #tannoy { display: none; }
 .item.contra { box-shadow: 0 0 0 .3rem var(--mustard), .25rem .3rem 0 rgba(0,0,0,.35); }
 .item.cover { opacity: .85; transform: rotate(var(--r)) scale(.85); }
 .pax .neg { color: var(--red); }
+
+/* Fonts: Chakra Petch titles (check-in screens), Hanken Grotesk text, Courier Prime forms */
+html { font-synthesis: style; } /* never fake a bold: the display fonts only come in one weight */

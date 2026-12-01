@@ -1,6 +1,6 @@
 /* NOTHING TO DECLARE, the phone. Same 1960s poster palette as the TV, with the customs paperwork in typewriter type. */
 :root { --teal: #1F7A78; --teal-d: #0F4A4C; --mustard: #E9A93A; --coral: #E4573D; --cream: #F3E6CC; --paper: #FBF3E2; --ink: #1E2A33; --green: #2E8B57; --red: #C8332B; --blue: #2B4FA8;
-  --head: 'Shrikhand', Georgia, serif; --ui: 'Bricolage Grotesque', system-ui, sans-serif; --type: 'Courier Prime', 'Courier New', monospace; }
+  --head: 'Chakra Petch', system-ui, sans-serif; --ui: 'Hanken Grotesk Variable', system-ui, sans-serif; --type: 'Courier Prime', 'Courier New', monospace; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--teal-d); color: var(--paper); font-family: var(--ui); font-weight: 600; overscroll-behavior: none; }
 body { min-height: 100dvh; }
@@ -163,3 +163,6 @@ html.gn-phone .pack .gn-dock { background: var(--teal-d); border-top: 2px solid 
 .score { text-align: center; } .score .ico { font-size: 3.5rem; } .score h2 { font-size: 2.4rem; margin: .2rem 0; }
 .score .up { color: #7EE29B; font-weight: 800; } .score .down { color: #FF8A80; font-weight: 800; }
 .cash.neg { color: #FF8A80; }
+
+/* Fonts: Chakra Petch titles (check-in screens), Hanken Grotesk text, Courier Prime forms */
+html { font-synthesis: style; } /* never fake a bold: the display fonts only come in one weight */

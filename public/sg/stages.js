@@ -100,7 +100,7 @@ function texSet(world, theme) {
   return { asphalt, ground, kerbT, paving };
 }
 function bannerTex(world, text, bg = '#FF4F8B') {
-  return world.canvasTex(512, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#1B1530'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); g.font = '64px Bungee, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1B1530'; g.fillText(text, w / 2 + 4, h / 2 + 6); g.fillStyle = '#FFF6E9'; g.fillText(text, w / 2, h / 2 + 2); }, false);
+  return world.canvasTex(512, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#1B1530'; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12); g.font = '800 64px "Tektur Variable", sans-serif'; text = String(text).toUpperCase(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1B1530'; g.fillText(text, w / 2 + 4, h / 2 + 6); g.fillStyle = '#FFF6E9'; g.fillText(text, w / 2, h / 2 + 2); }, false);
 }
 function gate(world, tr, s, text, hfn) {
   const a = tr.at(s); const g = new THREE.Group(); const y0 = hfn ? hfn(a.p.x, a.p.z) : 0;

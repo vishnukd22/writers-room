@@ -14,7 +14,7 @@ let S = null; let P = null;
 // ---------------------------------------------------------------- boot
 const world = createWorld($('#gl'), { pixelRatio: NORENDER && !Q.has('snap') ? 0.25 : undefined });
 let car = null; let show = null;
-const ready = (async () => { await document.fonts?.load?.('64px Bungee').catch(() => {}); car = await makeCar(world); show = await buildShowroom(); })();
+const ready = (async () => { await document.fonts?.load?.('800 64px "Tektur Variable"').catch(() => {}); car = await makeCar(world); show = await buildShowroom(); })();
 $('#bOpen').onclick = async () => {
   AV.init(); await W.ready; $('#gate').classList.add('hide');
   try { if (!TEST) document.documentElement.requestFullscreen?.(); } catch (e) { /* fine */ }

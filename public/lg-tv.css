@@ -261,3 +261,6 @@ body[data-phase="LOBBY"] #caption { bottom: 2rem; }
 .scoops { display: flex; gap: .7rem; flex-wrap: wrap; justify-content: center; margin-top: .8rem; }
 .scoop { display: inline-flex; align-items: center; gap: .45rem; background: rgba(243,233,210,.12); padding: .35rem .8rem .35rem .4rem; border-radius: 99px; font-size: 1.05rem; }
 .scoop em { font-style: normal; font-weight: 800; }
+
+/* Fonts: Besley for titles and the narrator, Public Sans for everything else */
+:root { --ui: 'Public Sans Variable', system-ui, sans-serif; --hand: 'Besley Variable', Georgia, serif; }

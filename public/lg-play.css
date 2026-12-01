@@ -157,3 +157,11 @@ body.rules #rules { display: block; }
 .btn.fP { background: var(--leaf); color: #fff; } .btn.fS { background: var(--brick); color: #fff; }
 .gazette .btn.ghost { color: var(--ink); border-color: rgba(42,36,32,.3); width: 100%; }
 .gazette.done { opacity: .85; }
+
+/* Fonts: Besley for titles and the narrator, Public Sans for everything else */
+:root { --ui: 'Public Sans Variable', system-ui, sans-serif; --hand: 'Besley Variable', Georgia, serif; }
+/* the top bar stays on one line: the name shrinks (with ...) before anything else wraps */
+#hud { gap: .4rem; }
+#hud > * { white-space: nowrap; flex-shrink: 0; }
+#hud .nm { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#hud .tagp, #hud .tags, #hud .dead { padding: .1rem .4rem; letter-spacing: -.01em; }

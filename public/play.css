@@ -204,3 +204,8 @@ p.lead { font-size: 1.05rem; line-height: 1.45; margin: 0; color: var(--muted); 
 .pfield input, .pfield textarea { background: var(--paper); color: var(--ink); border-color: var(--mustard); font-family: var(--script); font-size: 1.1rem; }
 .slcard { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 1.4rem 1.2rem; font-family: var(--script); font-size: 1.3rem; line-height: 1.4; min-height: 7rem; display: grid; align-items: center; }
 .pick button small { color: var(--muted); font-weight: 600; }
+
+/* Fonts: Young Serif titles, Schibsted Grotesk for everything you read, Courier Prime for script pages */
+:root { --ui: 'Schibsted Grotesk Variable', system-ui, sans-serif; --display: 'Young Serif', Georgia, serif; --hand: 'Young Serif', Georgia, serif; }
+html { font-synthesis: style; } /* never fake a bold: the display fonts only come in one weight */
+.jtitle, .rank, h1, h2 { font-family: var(--display); font-weight: 400; }

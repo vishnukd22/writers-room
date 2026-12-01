@@ -26,7 +26,7 @@ export async function buildEntrance(world, seed) {
   for (const x of [-27, -13, 13, 27]) { const fw = new THREE.Mesh(new THREE.BoxGeometry(x === -27 || x === 27 ? 1 : 22, 12, 1), wallM); fw.position.set(x === -27 ? -20 : x === 27 ? 20 : 0, 7.2, -14.2); if (Math.abs(x) === 13) continue; STATIC.add(fw); }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 1), wallM); lintel.position.set(0, 11.2, -14.2); STATIC.add(lintel);
   for (const x of [-7.5, 7.5]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 10, 16), stone); col.position.set(x, 6.2, -14.4); col.castShadow = true; STATIC.add(col); }
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(12, 1.6, 0.2), new THREE.MeshStandardMaterial({ map: ct(512, 96, (g, w, h) => { g.fillStyle = '#1B1530'; g.fillRect(0, 0, w, h); g.font = '58px Bungee, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#E8B84A'; g.fillText('THE GRAND HOTEL', w / 2, h / 2 + 3); }, false) })); sign.position.set(0, 12.1, -14.9); STATIC.add(sign);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(12, 1.6, 0.2), new THREE.MeshStandardMaterial({ map: ct(512, 96, (g, w, h) => { g.fillStyle = '#1B1530'; g.fillRect(0, 0, w, h); g.font = '800 58px "Tektur Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#E8B84A'; g.fillText('THE GRAND HOTEL', w / 2, h / 2 + 3); }, false) })); sign.position.set(0, 12.1, -14.9); STATIC.add(sign);
   // round tables with white cloths, guests around them, plants and chandeliers
   const guestCols = [0xFF4F8B, 0x3ED6A0, 0xFFD23F, 0x4FB6FF, 0xC58BFF, 0xFF8A3D, 0x26C6C6, 0xFFFFFF, 0x1B1530];
   const skins = [0xF2C9A0, 0xD9A27A, 0xB57B52, 0x8A5A3C, 0xF7D7B8];
