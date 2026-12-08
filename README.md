@@ -152,20 +152,30 @@ Open `/tv/nothing-to-declare?test` on the TV. The lobby then has **Add bot**, **
 
 ## Shotgun
 
-A team driving game for 2 to 8 players, about 15 minutes. Everyone is in one car, delivering a five-tier wedding cake, and each phone controls one part of it: steering, gas, brake, the gearbox, nitro or the horn. With fewer players, people get more than one part. Steering is a lever that stays where you leave it: the further you slide it, the harder the wheels turn, and you slide it back to straighten up. With one steering player it goes from full left to full right. With a Left player and a Right player, each has a lever from 0 to full in their direction, and the car steers by the difference. The TV shows both levers. If your phone has more than one control, turn it sideways: steering on the left, everything else on the right. Nobody can see the whole picture, so you have to shout at each other. Dolly, the wedding planner, calls on the TV throughout. She is not calm: a fast, worried voice (ElevenLabs "Laura" by default; change it with `ELEVENLABS_SG_VOICE_ID`).
+A team driving game for 2 to 8 players, about 15 minutes. Everyone is in one car, delivering a five-tier wedding cake, and each phone has one job.
 
-1. Every crash, bump and kerb costs the cake a little. The cake meter on the TV is the score. Arriving late melts the icing too.
-2. Stage 1 is always Rush Hour. After each stage, everyone votes on which way to go next, from two choices. Three more stages are picked this way, then the Grand Entrance: five stages in all.
-3. Jobs move one seat after every stage, so everyone gets a turn at everything.
-4. The stages: **Rush Hour** (traffic and roadworks, honk to clear the way), **The Parallel Park** (reverse into a space between two supercars), **Night Road** (camels and goats wander onto the road; honk to scare them off, and brake if one freezes), **The Jump** (a broken bridge, use nitro on the ramp and lean in the air), **Police Chase** (busy traffic both ways, road blocks, and police who try to box you in: if one stays right beside you for about two seconds you're pulled over, the car stops for 3 seconds and the cake takes a big hit), **Pit Stop** (stop in the box, then everyone does a quick task on their phone that repairs the cake) and **Desert Dunes** (the steering in the sand reacts late).
-5. **The Grand Entrance:** the finale. The car is parked and the team carries the cake into the hotel on a tray. Everyone holds their phone flat, like the tray, and the cake leans with the average tilt of all the phones: when it leans one way, tilt the other way. iPhones ask once for permission to use motion (tap **Turn on tilt**, then Allow). Phones without a motion sensor get two buttons instead. Watch out for the steps, the uncle, the waiter and the toddler.
-6. The ending depends on how much cake is left: perfect (70% or more), damaged, or ruined.
+1. **Driving is easy to pick up.** The car has cruise control, so it drives forward by itself. The Driver has two big buttons, Left and Right: a tap nudges the car, holding builds the turn up over about half a second, and letting go straightens the wheels. Steering is softer at speed. With hands off, the car drifts back into its lane, and a soft kerb just past the road's edge bounces it back instead of letting it hit a building.
+2. **The cake never ends the game early.** You always play all five stages. Every crash, bump and kerb costs a little cake, half what it used to, and after a real crash there is a second and a half of grace, so one crash never becomes five. At worst you arrive with a sad little cupcake. The ending depends on what is left: perfect (70% or more), damaged (30% or more), or a cupcake.
+3. Stage 1 is always Rush Hour. After each stage, everyone votes on which way to go next, from two choices. Three more stages are picked this way, then the Grand Entrance.
+4. **The jobs** (they move one seat after every stage, so everyone gets a turn at everything, driving included):
+   - **Driver:** Left and Right. With 2 players the Driver also has Brake and Reverse.
+   - **Pedals:** Brake, Reverse (D / R) and Nitro.
+   - **Cake Hugger:** holds the cake in the back seat. Turns and bumps slide it, and the phone shows which way. Tilt the phone against the slide (or use two buttons on phones without a motion sensor). Good hugging softens every crash; letting it slide too long costs cake. Also has the Horn. iPhones ask once for permission to use motion: tap **Turn on tilt**, then Allow.
+   - **Wipers** (4+ players): mud, bird droppings, bugs and sand land on the windscreen on the TV. Rub the phone back and forth to clean it.
+   - **Navigator** (5+): the TV's view gets shorter and its warnings move to the Navigator's phone, with a map of the road ahead. They shout out bends, camels and roadblocks.
+   - **Ring Bearer** (6+): the wedding rings sit in a little box on the phone. Bumps knock them out and turns slide them towards the open windows. Drag them back. A lost ring costs 2% cake; Dolly sends a spare, two a stage at most.
+   - **Photographer** (7+): a photo frame appears on the TV. Six shots a stage. A shot with something in the frame (an animal, the police, a car, a crash, the car in the air) adds 1% cake, up to 3% a stage. Every photo goes into the wedding album, which plays as a slideshow on the TV at the end.
+   - **Lookout** (8): a gadget for each road, three uses a stage: wave the cars ahead over (Rush Hour), throw a snack to lure animals off the road (Night Road), a confetti cannon that blinds the police (Police Chase), a pillow under the cake (The Jump, Desert Dunes). In The Parallel Park and the Pit Stop, their phone is a parking sensor.
+   - With 2 players: Driver and Co-pilot (Cake Hugger, Horn, Nitro). With 3: Driver, Pedals, Cake Hugger.
+5. **Bee in the Car:** once a game, in a car of four or more, something gets in: a bee (the Driver's Left and Right swap until it is gone), a pigeon or a goat (both block part of the TV). Everyone except the Driver gets a swipe screen on their phone; eight swipes between them get it out.
+6. The stages: **Rush Hour** (traffic and roadworks), **The Parallel Park** (reverse into a space between two supercars), **Night Road** (camels and goats; honk, and brake if one freezes), **The Jump** (nitro on the ramp, lean in the air), **Police Chase** (busy traffic, road blocks, and police who pull you over if they stay beside you), **Pit Stop** (stop in the box, then everyone does a ten-second job), **Desert Dunes** (the steering is slow in the sand).
+7. **The Grand Entrance:** the finale. The car is parked and the team carries the cake into the hotel on a tray. Everyone holds their phone flat, like the tray, and the cake leans with the average tilt of all the phones. Dropping it costs most of what is left.
 
 The TV draws the game in 3D, so use a laptop or computer that's not too old for the TV. If it struggles, it lowers its own quality after a few seconds. You can also set it yourself by adding `?q=0` (fastest) up to `?q=3` (best) to the TV address.
 
 ### Testing Shotgun on your own
 
-Open `/tv/shotgun?test` on the TV. The lobby then has **Add bot**, **Fill to 4**, **No bots** and **Start** buttons. Bots do their jobs well, so join on your phone and see how you compare.
+Open `/tv/shotgun?test` on the TV. The lobby then has **Add bot**, **Fill to 4**, **No bots** and **Start** buttons. Bots do their jobs well, so join on your phone and see how you compare. For testing only: `/tv/shotgun?test&fakehuman` replaces every human Driver with a clumsy, person-like button presser, and starting the server with `SG_BEE=1` puts a bee in the car early in every stage.
 
 ## Fonts
 
