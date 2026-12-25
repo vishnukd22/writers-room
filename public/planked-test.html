@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PLANKED! test scene</title>
+<style>
+@font-face{font-family:Piedra;src:url(/fonts/pkg/piedra/files/piedra-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Boogaloo;src:url(/fonts/pkg/boogaloo/files/boogaloo-latin-400-normal.woff2) format('woff2')}
+</style>
+<link rel="stylesheet" href="/pk/test.css">
+</head>
+<body>
+<div id="stage"><canvas id="c" width="1920" height="1080" role="img" aria-label="Cartoon test scene: two pirates push a crew of prisoners off a plank"></canvas>
+<div id="ui"><button id="go" disabled>Getting ready</button><p id="note"></p><div id="opts"><label><input type="checkbox" id="cap" checked> Captions</label><button id="full" type="button">Full screen</button></div></div></div>
+<script src="/vendor/gsap/gsap.min.js"></script>
+<script src="/pk/ink.js"></script><script src="/pk/cast.js"></script><script src="/pk/world.js"></script><script src="/pk/sound.js"></script><script src="/pk/scene.js"></script>
+<script>window.PK_LINES='/planked-test/lines'</script>
+<script src="/pk/test.js"></script>
+</body>
+</html>

@@ -18,6 +18,7 @@ const NTDI = require('./ntd-items');
 const BCP = require('./bc-photos');
 const voice = require('./voice');
 const ai = require('./ai');
+const PK_TEST = require('./pk-test-lines');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -97,6 +98,14 @@ app.get('/tv/shotgun', (_q, r) => r.sendFile(path.join(PUBLIC, 'sg-tv.html')));
 app.get('/sg', (_q, r) => r.sendFile(path.join(PUBLIC, 'sg-play.html')));
 app.get('/tv/nothing-to-declare', (_q, r) => r.sendFile(path.join(PUBLIC, 'ntd-tv.html')));
 app.get('/ntd', (_q, r) => r.sendFile(path.join(PUBLIC, 'ntd-play.html')));
+// PLANKED! (in the works): a short animated test scene, spoken by the two pirates. The lines are fixed, so each is only paid for once per restart.
+app.get('/planked-test', (_q, r) => r.sendFile(path.join(PUBLIC, 'planked-test.html')));
+app.use('/vendor/gsap', express.static(path.join(NM, 'gsap', 'dist'), { maxAge: '30d' }));
+app.get('/planked-test/lines', async (_q, r) => {
+  r.set('Cache-Control', 'no-store');
+  const lines = await Promise.all(PK_TEST.map(async (l) => { const a = await voice.act(l.text, l.who === 'chunk' ? voice.PK_CHUNK() : voice.PK_CRUMB()); return { id: l.id, url: a.id ? `/audio/${a.id}` : null, error: a.error || undefined }; }));
+  r.json({ voice: voice.enabled(), lines });
+});
 app.get('/shotgun-look', (_q, r) => r.sendFile(path.join(PUBLIC, 'sg-look.html')));
 app.use('/assets', express.static(path.join(PUBLIC, 'assets'), { maxAge: '7d' }));
 app.use(express.static(PUBLIC, { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));

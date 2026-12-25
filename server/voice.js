@@ -183,4 +183,23 @@ async function status() {
   }
   return out;
 }
-module.exports = { status, enabled, get, audio, stripTags, speakable, NARRATOR, EXEC, LG, LG_SPEED, BC, BC_SID, RG, MN, SG, NTD, charVoices };
+// ---------------------------------------------------------------- PLANKED!'s pirates. Both voices were designed for Eleven v4, so they always use it.
+// Set ELEVENLABS_PK_CRUMB_VOICE_ID or ELEVENLABS_PK_CHUNK_VOICE_ID to change a voice.
+const PK_CRUMB = () => process.env.ELEVENLABS_PK_CRUMB_VOICE_ID || 'foXIVtPud2bVXegs8ibb';
+const PK_CHUNK = () => process.env.ELEVENLABS_PK_CHUNK_VOICE_ID || '00zrVqNnhnbqJQNWJdvO';
+const PK_MODEL = () => process.env.ELEVENLABS_PK_MODEL || 'eleven_v4';
+// Like get(), but keeps the acting directions, uses v4 (v3 if v4 is refused) and never swaps in another narrator: a wrong voice is worse than none.
+// Resolves to { id } or { error, body }.
+function act(text, voice) {
+  if (!enabled()) return Promise.resolve({ error: 'no key' });
+  const key = `act|${PK_MODEL()}|${voice}|${text}`;
+  if (byKey.has(key)) return byKey.get(key).then((id) => (id ? { id } : { error: 'failed' }));
+  let res; const p = (async () => {
+    await slot(true, key);
+    let r; try { r = await request(text, voice, PK_MODEL()); if (r.error === 400 || r.error === 422) r = await request(text, voice, 'eleven_v3'); } finally { release(); }
+    if (!r.buf) { note(r.error, r.body); console.error('[voice] PLANKED! line failed:', r.error, r.body || ''); byKey.delete(key); res = { error: r.error, body: r.body }; return null; }
+    const id = crypto.randomBytes(8).toString('hex'); store.set(id, { buf: r.buf, ts: Date.now() }); res = { id }; return id;
+  })();
+  byKey.set(key, p); return p.then(() => res);
+}
+module.exports = { act, PK_CRUMB, PK_CHUNK, status, enabled, get, audio, stripTags, speakable, NARRATOR, EXEC, LG, LG_SPEED, BC, BC_SID, RG, MN, SG, NTD, charVoices };
