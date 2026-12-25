@@ -1,5 +1,5 @@
 'use strict';
-// PLANKED!'s 12 hot seat challenges. Each one: make(level) builds it, input() takes what the hot seat's phone sends,
+// PLANKED!'s hot seat challenges: the first 12 are here, the other 11 are in pk-more.js. Each one: make(level) builds it, input() takes what the hot seat's phone sends,
 // result() says win, near or fail. pub() goes to the TV, priv() to the hot seat's phone.
 // The TV shows everything the hot seat sees, so the whole crew can shout. It never says which answer is right before it's given.
 // The one secret is the word in Draw it: the crew has to guess that.
@@ -174,5 +174,6 @@ const CH = {
     bot: (s, p) => { s.bt = (s.bt || 0) + 1; if (s.bt > 26 && Math.random() < 0.02 + p * 0.09) return { k: 'got' }; const x = 150 + rnd(700), y = 120 + rnd(500), q = []; for (let i = 0; i < 9; i++) q.push([x + Math.cos(i) * 60 + i * 6, y + Math.sin(i * 0.9) * 50]); return { k: 'st', c: s.bt & 3, n: 1, p: q }; }, pace: 900, shout: true,
   },
 };
+Object.assign(CH, require('./pk-more').MORE);
 const KEYS = Object.keys(CH);
 module.exports = { CH, KEYS, J, shuffle, pick, hitCountry, maze, five, pair, question, madeUp, DATA };

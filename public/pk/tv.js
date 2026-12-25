@@ -8,7 +8,7 @@
   const img = (n) => new Promise((r) => { const u = W.img(n); if (!u) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; }); const [seat, under] = await Promise.all([img('pk-seat'), img('pk-under')]); if (W.img('pk-logo')) Board.setLogo(W.img('pk-logo')); Show.prepare({ seat, under });
 
   // which sound each game event makes on its own (the cartoon plays the rest)
-  const FX = { right: 'right', wrong: 'wrong', tap: 'tap', note0: 'note0', note1: 'note1', note2: 'note2', note3: 'note3', fallhole: 'fallhole', flip: 'flip', barrel: 'barrel', prizes: 'applause', curse: 'boom', grace: 'roll' };
+  const FX = { right: 'right', wrong: 'wrong', tap: 'tap', note0: 'note0', note1: 'note1', note2: 'note2', note3: 'note3', fallhole: 'fallhole', flip: 'flip', barrel: 'barrel', prizes: 'applause', curse: 'boom', grace: 'roll', cannon: 'boom', crack: 'crash', splash: 'splash', kick: 'thud', slice: 'whoosh', whoosh: 'whoosh', tink: 'tink', zap: 'squeal', roll: 'roll', boom: 'crash' };
   const musicFor = (s) => { const p = s.phase; if (p === 'LOBBY') return 'lobby'; if (p === 'END' || p === 'ENDING') return s.ending === 'rescued' ? 'rescued' : 'splash'; if (p === 'VERDICT') return null; if (s.stand) return 'stand'; if (p === 'PLAY') return s.steps <= 1 ? 'edge' : 'challenge'; return 'between'; };
   function caption(cue, on) { const el = $('#cap'); clearTimeout(capTimer); if (!on) { capTimer = setTimeout(() => { el.hidden = true; }, 250); return; } el.hidden = false; const side = ['CARD', 'READY', 'PLAY'].includes(S?.phase); el.className = `sail ${cue.who} ${side ? 'side' : ''}`; el.textContent = cue.text; }
   let cueId = null;

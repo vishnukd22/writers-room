@@ -1,0 +1,35 @@
+/* PLANKED! TV boards for the 11 newer challenges. */
+(function (G) {
+  'use strict';
+  const esc = W.esc, M = G.Mini, I = G.Icons, $ = (s) => document.querySelector(s); const live = { v: null, aim: null, cur: null, line: null, job: null, jid: null, me: null };
+  const dots = (n, res, i) => `<div class="dots">${Array.from({ length: n }, (_, k) => `<i class="${res[k] === true ? 'ok' : res[k] === false ? 'no' : k === i ? 'now' : ''}">${res[k] === true ? '✓' : res[k] === false ? '✗' : k + 1}</i>`).join('')}</div>`; const q = (t) => `<p class="q ${t.length > 46 ? 'long' : ''}">${esc(t)}</p>`; const ok = (l) => (l ? (l.ok ? 'ok' : 'no') : '');
+  const n = (a) => a.filter(Boolean).length;
+  const B = {
+    emoji: (p) => [`${n(p.res)} of 4`, `<div class="emo">${p.e}</div>${p.t ? `<div class="field ok">${esc(p.t)}</div>` : `<div class="gaps">${p.gap.map((k) => `<b>${'<i></i>'.repeat(k)}</b>`).join('')}</div><div class="field ${ok(p.last)}">${esc(p.typed) || '&nbsp;'}</div>`}${dots(6, p.res.map((x) => x || null), p.i)}`],
+    taboo: (p) => [`${p.got} of ${p.need}`, `<div class="typed" style="font-size:230px;min-height:230px">${p.got}</div>${p.last ? `<p class="q" style="font-size:44px">${p.last.ok ? 'That was' : 'Skipped'} <b style="font:400 70px Piedra;color:${p.last.ok ? '#128A58' : '#8A7A99'}">${esc(p.last.w)}</b></p><div class="nos">${p.last.no.map((x) => `<s>${esc(x)}</s>`).join('')}</div><p class="q" style="font-size:38px">${p.last.ok ? 'Did they say any of those? Make some noise!' : 'No harm done. Next word!'}</p>` : '<p class="q">Shout what it is!</p>'}`],
+    guess: (p) => [`${n(p.res)} of 3`, `${q(p.q)}<canvas id="gl" width="960" height="300" class="bare"></canvas><p class="q" style="font-size:46px">${p.last?.done ? `The answer is ${esc(M.num(p.last.right, p.u))} ${esc(p.u)}` : p.u ? `Get within ${esc(M.num(p.tol, p.u))} ${esc(p.u)}` : `Get within ${p.tol} years`}</p>${dots(4, p.res, p.i)}`],
+    cannon: (p) => [`${Math.min(3, p.shots.length + (p.shot ? 0 : 1))} of 3`, `<canvas id="cn" width="960" height="600"></canvas><div class="aims"><b id="ta"></b>${p.shots.map((s, i) => `<span class="${s.end === 'hit' && !p.shot ? 'ok' : ''}">${i + 1}: ${s.a}° at ${s.p}</span>`).join('')}</div>`],
+    chaos: (p) => [`${n(p.res)} of 6`, `<div class="jw ${p.step === 'res' ? (p.ok ? 'ok' : 'no') : ''}">${esc(p.step === 'res' ? (p.ok ? 'YES!' : 'NO!') : p.word)}</div><canvas id="mj" width="450" height="450"></canvas><div class="jt"><i></i></div>${dots(8, p.res, p.i)}`],
+    penalty: (p) => { const g = p.shots.filter((s) => s.res === 'goal').length; return [`${g} of 3`, `<canvas id="pn" width="960" height="600"></canvas><div class="aims">${p.shots.length ? p.shots.map((s) => `<span class="${s.res === 'goal' ? 'ok' : 'no'}">${['Left', 'Middle', 'Right'][s.side]}</span>`).join('') : '<b>He remembers where you shoot!</b>'}</div>`]; },
+    share: (p) => [`${n(p.res)} of 2`, `<canvas id="sh" width="960" height="600"></canvas><p class="q" style="font-size:44px">${p.last ? (!p.last.done ? 'Is it fair?' : p.last.ok ? 'Fair! Nobody fights.' : 'Not fair!') : `Cut ${esc(p.t)} between ${50 - p.tol} and ${50 + p.tol}`}</p>`],
+    boom: (p) => [`${p.safe} of 5`, `${q(p.t)}<div class="brl">${p.b.map((t, i) => { const o = p.open[i]; return `<div class="${o === true ? 'ok' : o === false ? 'no' : ''} ${p.fizz === i ? 'fz' : ''} ${o != null && !p.mine.includes(i) ? 'dim' : ''}"><img src="${o === false ? '/assets/pk-art/i-collision.webp' : I.barrelUrl(false)}" alt=""><span>${esc(t)}</span></div>`; }).join('')}</div>`],
+    fuse: (p) => [`${p.got.length} of ${p.need}`, `${q(p.t)}<canvas id="fs" width="960" height="130" class="bare"></canvas><div class="chips">${p.got.map((x) => `<b>${esc(x)}</b>`).join('')}</div><div class="field ${p.last && !p.last.ok ? 'no' : ''}">${p.last && !p.last.ok ? (p.last.why === 'said' ? 'Already said!' : 'Not on the list!') : esc(p.typed) || '&nbsp;'}</div>`],
+    zoom: (p) => [`${n(p.res)} of 3`, `<div class="zmw"><canvas id="zm" width="530" height="530"></canvas>${p.o ? `<div class="zo">${p.o.map((o, i) => `<div class="${!p.last ? '' : i === p.last.right ? 'ok' : i === p.last.pick ? 'no' : 'dim'}">${esc(o)}</div>`).join('')}</div>` : `<div class="zo ask"><p class="q">${p.t ? esc(p.t) : 'What is it?'}</p></div>`}</div>${dots(4, p.res, p.i)}`],
+    dive: (p) => [`${p.bank} of ${p.need}`, `<div class="zmw"><canvas id="dv" width="560" height="620"></canvas><div class="gold"><small>Gold on the ship</small><b>${p.bank}</b><small>You need</small><b class="n">${p.need}</b><div class="gb"><i style="height:${Math.min(100, p.bank / p.need * 100)}%"></i></div><small class="${p.last ? ok(p.last) : ''}">${p.last ? (p.last.ok ? `+${p.last.v} safe!` : 'Dropped it all!') : '&nbsp;'}</small></div></div>`],
+  };
+  const two = (id) => { const c = $(`#${id}`); return c && c.getContext('2d'); };
+  const paint = {
+    guess(p, now) { const c = two('gl'); if (c) M.line(c, 960, 300, p, live.v ?? p.v, now); },
+    cannon(p, now) { const c = two('cn'); if (!c) return; const a = p.shot ? null : live.aim; M.cannon(c, p, now, a); const t = $('#ta'), x = a || { a: p.ang, p: p.pow }; if (t) t.textContent = `Angle ${x.a}°, power ${x.p}`; },
+    chaos(p, now, S) { const c = two('mj'); if (!c) return; const id = `${S.seat}${S.stand?.i}|${p.i}`; if (live.jid !== id) { live.jid = id; live.job = M.start(p); } c.setTransform(.75, 0, 0, .75, 0, 0); M.JOB[p.j].draw(c, live.job); const b = $('#board .jt i'); if (b) b.style.transform = `scaleX(${p.step === 'go' ? M.clamp(1 - (now - p.at) / p.ms, 0, 1) : p.step === 'get' ? 1 : 0})`; },
+    penalty(p, now) { const c = two('pn'); if (c) M.penalty(c, p, now, live.cur); },
+    share(p, now) { const c = two('sh'); if (c) M.share(c, 960, 600, 600, p, now, p.last ? null : live.line); },
+    fuse(p, now, S) { const c = two('fs'); if (c) M.fuse(c, 960, 130, S.phase === 'PLAY' ? M.clamp((S.endsAt - now) / (p.len * 1000), 0, 1) : 0, now); },
+    zoom(p, now) { const c = two('zm'); if (c) M.zoom(c, 530, p, now); },
+    dive(p, now, S) { const c = two('dv'); if (c) M.dive(c, 560, 620, p, live.me || { x: 150, y: 0, air: p.air, got: [], h: 0 }, now, S.players.find((x) => x.id === S.d.who)?.who); },
+  };
+  // for things that belong to one question, a new question clears them
+  let sig = ''; function fresh(S) { const p = S.ch?.pub; const s = p ? `${S.seat}${S.stand?.i}|${S.ch.key}|${p.i ?? ''}|${(p.shots || []).length}|${p.last ? 1 : 0}` : ''; if (s !== sig) { sig = s; live.cur = live.line = null; live.v = null; if (!p || !p.shots) live.aim = null; if (!p || S.ch.key !== 'dive') live.me = null; } }
+  function relay(m, S) { const p = S?.ch?.pub, k = S?.ch?.key; if (m.k === 'set') live.v = m.v; if (m.k === 'aim') live.aim = m; if (m.k === 'cur' && k === 'penalty') live.cur = m; if (m.k === 'line') live.line = m; if (m.k === 'live' && p && m.i === p.i) { live.jid = `${S.seat}${S.stand?.i}|${p.i}`; live.job = m.s; } if (m.k === 'pos' && k === 'dive') live.me = m; }
+  G.MoreBoard = { B, relay, paint(S) { fresh(S); const f = paint[S.ch.key]; if (f) f(S.ch.pub, W.now(), S); } };
+})(window);

@@ -66,7 +66,7 @@ class Planked {
   wake(reason) { if (this.waiter) this.waiter.resolve(reason); }
   skip(byId) { if (byId && byId !== this.vip()?.id) return; if (['LOBBY', 'END', 'PLAY', 'CARD', 'VOTE'].includes(this.phase)) return; this.cue = null; this.wake('skip'); }
   pause(g, s) { return this.wait(ms(s)).then(() => this.guard(g)); }
-  shiftClock(dt) { if (this.d.go) this.d.go += dt; if (this.d.curseUntil) this.d.curseUntil += dt; const s = this.chState; if (s) for (const k of ['open', 'off', 'at']) if (s[k]) s[k] += dt; if (s && this.chKey === 'watch' && s.go) s.go += dt; }
+  shiftClock(dt) { if (this.d.go) this.d.go += dt; if (this.d.curseUntil) this.d.curseUntil += dt; const s = this.chState; if (s) for (const k of ['at', 'at2', 't0']) if (s[k]) s[k] += dt; if (s && this.chKey === 'watch' && s.go) s.go += dt; }
 
   // ------------------------------------------------------------ the pirates' voices
   vid(who) { return who === 'chunk' ? voice.PK_CHUNK() : voice.PK_CRUMB(); }
@@ -200,7 +200,7 @@ class Planked {
     this.chKey = key; this.chState = C.make(lv); this.chLevel = lv; this.over = false; this.lateMode = false;
     this.d = { who: p.id, n: 3, picked: i, key }; this.endsAt = null; this.sfx('flip'); this.sync(); await this.pause(g, 1.1);
     const go = Date.now(); const need = key === 'steady' && !p.bot ? 6 : 0; // time to turn on tilt
-    this.setPhase('READY', { who: p.id, key, need }); await this.say(g, SAY.ch[key]); { const left = ms(need) - (Date.now() - go); if (left > 0) await this.wait(left, () => this.chState.tilt); this.guard(g); }
+    this.setPhase('READY', { who: p.id, key, need }); if (SAY.ch[key]) await this.say(g, SAY.ch[key]); else { this.sfx('grace'); await this.wait(ms(4.6)); this.guard(g); } { const left = ms(need) - (Date.now() - go); if (left > 0) await this.wait(left, () => this.chState.tilt); this.guard(g); }
     const start = Date.now() + ms(COUNTDOWN); this.setPhase('PLAY', { who: p.id, key, go: start, curse: this.curse, curseUntil: this.curse ? start + ms(CURSE_TIME) : null, total: C.secs }, C.secs + COUNTDOWN); this.sfx('count');
     await this.pause(g, COUNTDOWN);
     const api = this.api(g); C.begin?.(this.chState, api); this.live = true; this.sync(); if (p.bot) this.botPlay(g, p, api);
@@ -221,7 +221,7 @@ class Planked {
     this.chState = null; this.chKey = null; return res;
   }
   api(g) {
-    return { sync: () => this.sync(), sfx: (n) => this.sfx(n), after: (t, fn) => this.later(g, Math.max(20, t * Math.min(1, SPEED)), () => { fn(); this.sync(); }), done: () => { this.over = true; this.check(); }, late: () => this.lateMode, relay: (o) => this.hooks.host?.('pk:in', o), extend: (t) => { this.endsAt = Math.max(this.endsAt, Date.now() + t * Math.min(1, SPEED)); this.bumped = true; this.check(); this.sync(); } };
+    return { sync: () => this.sync(), sfx: (n) => this.sfx(n), after: (t, fn) => this.later(g, Math.max(20, t * Math.min(1, SPEED)), () => { fn(); this.sync(); }), done: () => { this.over = true; this.check(); }, late: () => this.lateMode, relay: (o) => this.hooks.host?.('pk:in', o), fuse: (t) => { this.lateMode = false; this.endsAt = Date.now() + t * SPEED; this.bumped = true; this.check(); this.sync(); }, extend: (t) => { this.endsAt = Math.max(this.endsAt, Date.now() + t * Math.min(1, SPEED)); this.bumped = true; this.check(); this.sync(); } };
   }
   async move(g, p, res) {
     const from = this.steps; let to = from + (res === 'win' ? 1 : res === 'fail' ? -1 : 0); to = Math.max(0, Math.min(this.stand ? 2 : STEPS, to)); let saved = false;

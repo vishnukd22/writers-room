@@ -24,6 +24,7 @@
     count: (p) => ['How many parrots?', `<canvas id="bd" width="960" height="540" ${p.n != null ? 'style="height:450px"' : ''}></canvas>${p.n != null ? `<div class="reveal">They said <b>${esc(p.typed || 'nothing')}</b>. There were <b>${p.n}</b></div>` : `<div class="typed" style="font-size:104px;min-height:104px">${p.birds ? '' : esc(p.typed) || '?'}</div>`}`],
     draw: (p) => [p.letters.replace(/_/g, '_ ').trim(), `<canvas id="dw" width="960" height="600" ${p.word ? 'style="height:480px"' : ''}></canvas>${p.word ? `<div class="reveal">It was <b>${esc(p.word)}</b></div>` : ''}`],
   };
+  Object.assign(B, G.MoreBoard.B);
   function map(cx, W_, H_, cur, last, tol = 8) {
     const X = (lon) => (lon + 180) / 360 * W_, Y = (lat) => (84 - lat) / 142 * H_; cx.clearRect(0, 0, W_, H_); cx.fillStyle = '#8FDDE0'; cx.fillRect(0, 0, W_, H_); if (!world) return;
     const path = (c) => { cx.beginPath(); for (const r of c.p) { r.forEach((q2, i) => (i ? cx.lineTo(X(q2[0]), Y(q2[1])) : cx.moveTo(X(q2[0]), Y(q2[1])))); cx.closePath(); } };
@@ -40,7 +41,7 @@
   const boardEl = () => $('#board'), cardsEl = () => $('#cards');
   let sig = '';
   function board(S) {
-    const el = boardEl(), c = S.ch, ph = S.phase, show = c && (ph === 'READY' || ph === 'PLAY' || (ph === 'VERDICT' && !S.d.shown)); el.hidden = !show; el.className = 'sail'; if (!show) { sig = ''; return; }
+    if (S.ch && ['CARD', 'READY', 'PLAY'].includes(S.phase)) G.Mini.ready(S.ch.key, S.ch.pub); const el = boardEl(), c = S.ch, ph = S.phase, show = c && (ph === 'READY' || ph === 'PLAY' || (ph === 'VERDICT' && !S.d.shown)); el.hidden = !show; el.className = 'sail'; if (!show) { sig = ''; return; }
     if (sig !== `${S.seat}${S.stand?.i}${c.key}`) { sig = `${S.seat}${S.stand?.i}${c.key}`; Object.assign(live, { st: [], cur: null, ball: null }); el.__h = null; }
     const pub = c.pub, go = S.d.go && W.now() < S.d.go; const curse = ph === 'PLAY' && S.d.curse && W.now() < S.d.curseUntil ? { patch: 'Eyepatch curse!', sick: 'Seasick curse!', gull: 'Seagull curse!', hook: 'Hook curse!', rum: 'Double vision curse!' }[S.d.curse] : '';
     let right = '', body; if (ph === 'READY' || go) body = `<div class="rule"><img src="${I.icon(c.key, 2)}" alt=""><p>${esc(c.short)}</p>${ph === 'READY' && S.needTilt ? '<p style="font-size:44px">Turn on tilt on your phone</p>' : ''}</div>`; else [right, body] = B[c.key](pub, ph === 'VERDICT');
@@ -48,7 +49,7 @@
   }
   // the parts of the board that move many times a second
   function paintLive(S) {
-    const p = S.ch?.pub; if (!p || boardEl().hidden) return; const k = S.ch.key;
+    const p = S.ch?.pub; if (!p || boardEl().hidden) return; const k = S.ch.key; G.MoreBoard.paint(S);
     if (k === 'steady') { const c = $('#mz'); if (c) maze(c.getContext('2d'), p.m, live.ball || { x: p.m.start[0], y: p.m.start[1] }, 1.6); }
     if (k === 'map') { const c = $('#mp'); if (c) map(c.getContext('2d'), 960, 500, live.cur || { x: 10, y: 20 }, p.last, p.tol); }
     if (k === 'draw') { const c = $('#dw'); if (c) strokes(c.getContext('2d'), p.st || live.st, .96); }
@@ -56,7 +57,7 @@
     if (k === 'memory' && p.seq) { const t = W.now() - p.at - 400, n = Math.floor(t / p.step), on = t >= 0 && n < p.seq.length && t - n * p.step < p.step * .62 ? p.seq[n] : -1; boardEl().querySelectorAll('.mem i').forEach((e, i) => e.classList.toggle('on', i === on)); }
     if (k === 'watch') { const c = $('#sw'); if (c) { const t = p.go ? (W.now() - p.go) : 0; const gone = p.go && t > p.vanish; c.textContent = !p.go ? '0.00' : gone ? '?.??' : (t / 1000).toFixed(2); c.classList.toggle('gone', !!gone); } }
   }
-  function relay(m) { if (m.k === 'pos') live.ball = m; if (m.k === 'cur') live.cur = m; if (m.k === 'st') live.st.push(m.o); if (m.k === 'clear') live.st = []; }
+  function relay(m) { G.MoreBoard.relay(m, window.__S); if (m.k === 'pos') live.ball = m; if (m.k === 'cur') live.cur = m; if (m.k === 'st') live.st.push(m.o); if (m.k === 'clear') live.st = []; }
   function cards(S) {
     const el = cardsEl(); el.hidden = S.phase !== 'CARD'; if (el.hidden) { el.__h = null; return; } const d = S.d, who = S.players.find((p) => p.id === d.who);
     if (d.picked == null || !el.__h) put(el, `<h2>${S.stand ? `Challenge ${S.stand.i + 1} of 3` : `${esc(who?.name || '')}, pick a card!`}</h2><div class="row">${[0, 1, 2].map((i) => `<div class="card" data-i="${i}"><div><div class="f"><img src="${I.cardBack()}" alt=""></div><div class="f b sail"></div></div></div>`).join('')}</div>`);
