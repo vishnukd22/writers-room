@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" class="gn-tv">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/gn-icon-32.png">
+<link rel="apple-touch-icon" href="/assets/img/gn-icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLANKED!</title>
+<link rel="stylesheet" href="/gn.css">
+<link rel="stylesheet" href="/pk/fonts.css">
+<link rel="stylesheet" href="/pk/tv.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1920" height="1080"></canvas>
+  <div id="ui">
+    <div id="hud" hidden></div>
+    <div id="lobby" hidden></div>
+    <div id="cards" hidden></div>
+    <div id="board" hidden></div>
+    <div id="panel" hidden></div>
+    <div id="cap" hidden></div>
+  </div>
+</div>
+<div id="controls">
+  <button id="bMusic">Music on</button>
+  <button id="bSfx">Sounds on</button>
+  <button id="bVoice">Voices on</button>
+  <button id="bSkip" title="Space bar">Skip</button>
+  <button id="bFull">Full screen</button>
+  <a href="/tv" id="bMenu">Games</a>
+</div>
+<div id="gate"><div>
+  <h1>PLANKED!</h1>
+  <p>One plank. One hot seat. Everybody gets wet.</p>
+  <p class="small">You need 2 to 8 players, with a phone each. Short of people? Add bots from the first phone.</p>
+  <button id="bOpen">Come aboard</button>
+</div></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>window.__gnSocket = io({ autoConnect: false, transports: ['websocket', 'polling'] }); window.__gnTV = true;</script>
+<script src="/shared.js"></script>
+<script src="/vendor/gsap/gsap.min.js"></script>
+<script src="/pk/ink.js"></script><script src="/pk/cast.js"></script><script src="/pk/crew.js"></script><script src="/pk/icons.js"></script><script src="/pk/world.js"></script><script src="/pk/sound.js"></script><script src="/pk/scene.js"></script>
+<script src="/pk/av.js"></script>
+<script src="/gn-controls.js"></script>
+<script src="/pk/show.js"></script>
+<script src="/pk/board.js"></script>
+<script src="/pk/tv.js"></script>
+<script src="/gn-code.js"></script>
+</body>
+</html>

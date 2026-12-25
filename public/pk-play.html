@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" class="gn-phone">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/gn-icon-32.png">
+<link rel="apple-touch-icon" href="/assets/img/gn-icon-180.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#17B8A6">
+<title>PLANKED!</title>
+<link rel="stylesheet" href="/gn.css">
+<link rel="stylesheet" href="/pk/fonts.css">
+<link rel="stylesheet" href="/pk/play.css">
+</head>
+<body>
+<section id="join">
+  <h1>PLANKED!</h1>
+  <form id="jform" autocomplete="off">
+    <label>Room code<input id="jcode" maxlength="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" required></label>
+    <label>Your name<input id="jname" maxlength="12" placeholder="Vishnu" required></label>
+    <button class="btn big" type="submit">Come aboard</button>
+    <p id="jerr" role="alert"></p>
+  </form>
+</section>
+<section id="app" hidden><main id="main"></main></section>
+<div id="curse" aria-hidden="true"></div>
+<div id="toast" aria-live="polite"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/shared.js"></script>
+<script src="/pk/ink.js"></script><script src="/pk/cast.js"></script><script src="/pk/crew.js"></script><script src="/pk/icons.js"></script><script src="/pk/board.js"></script>
+<script src="/pk/play.js"></script>
+<script src="/gn-controls.js"></script>
+<script src="/gn-code.js"></script>
+</body>
+</html>

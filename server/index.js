@@ -12,6 +12,7 @@ const { Rigged } = require('./rigged');
 const { Mansion } = require('./mansion');
 const { Shotgun } = require('./shotgun');
 const { NothingToDeclare } = require('./ntd');
+const { Planked, STATS: PK_STATS } = require('./planked');
 const pausable = require('./pausable');
 const BCI = require('./bc-items');
 const NTDI = require('./ntd-items');
@@ -99,11 +100,17 @@ app.get('/sg', (_q, r) => r.sendFile(path.join(PUBLIC, 'sg-play.html')));
 app.get('/tv/nothing-to-declare', (_q, r) => r.sendFile(path.join(PUBLIC, 'ntd-tv.html')));
 app.get('/ntd', (_q, r) => r.sendFile(path.join(PUBLIC, 'ntd-play.html')));
 // PLANKED! (in the works): a short animated test scene, spoken by the two pirates. The lines are fixed, so each is only paid for once per restart.
+app.get('/tv/planked', (_q, r) => r.sendFile(path.join(PUBLIC, 'pk-tv.html')));
+app.get('/pk', (_q, r) => r.sendFile(path.join(PUBLIC, 'pk-play.html')));
+// how often each challenge is won, near-missed and failed at each difficulty since the last restart
+app.get('/planked/stats', (_q, r) => r.json(PK_STATS));
+// every line the pirates have recorded, as a zip. Put the files in public/assets/pk-voice and they never need recording again.
+app.get('/planked/voice-pack', (_q, r) => { const z = voice.pkZip(); if (!z.n) return r.status(404).send('Nothing recorded yet. Open PLANKED! on the TV, join from a phone, wait three minutes, then try again.'); r.set('Content-Type', 'application/zip'); r.set('Content-Disposition', 'attachment; filename="planked-voices.zip"'); r.send(z.buf); });
 app.get('/planked-test', (_q, r) => r.sendFile(path.join(PUBLIC, 'planked-test.html')));
 app.use('/vendor/gsap', express.static(path.join(NM, 'gsap', 'dist'), { maxAge: '30d' }));
 app.get('/planked-test/lines', async (_q, r) => {
   r.set('Cache-Control', 'no-store');
-  const lines = await Promise.all(PK_TEST.map(async (l) => { const a = await voice.act(l.text, l.who === 'chunk' ? voice.PK_CHUNK() : voice.PK_CRUMB()); return { id: l.id, url: a.id ? `/audio/${a.id}` : null, error: a.error || undefined }; }));
+  const lines = await Promise.all(PK_TEST.map(async (l) => { const a = await voice.act(l.text, l.who === 'chunk' ? voice.PK_CHUNK() : voice.PK_CRUMB()); return { id: l.id, url: a.url || null, error: a.error || undefined }; }));
   r.json({ voice: voice.enabled(), lines });
 });
 app.get('/shotgun-look', (_q, r) => r.sendFile(path.join(PUBLIC, 'sg-look.html')));
@@ -120,8 +127,8 @@ function originOf(socket) {
   return `${proto}://${h['x-forwarded-host'] || h.host}`;
 }
 // kind: 'wr' (Writers' Room), 'lg' (Land Grab), 'bc' (BID-COIN!) or 'rg' (RIGGED!). test: the bot buttons.
-const KINDS = ['wr', 'lg', 'bc', 'rg', 'mn', 'sg', 'ntd'];
-const phonePath = (kind, code) => (kind === 'lg' ? `/lg?room=${code}` : kind === 'bc' ? `/bc?room=${code}` : kind === 'rg' ? `/rg?room=${code}` : kind === 'mn' ? `/mn?room=${code}` : kind === 'sg' ? `/sg?room=${code}` : kind === 'ntd' ? `/ntd?room=${code}` : `/?room=${code}`);
+const KINDS = ['wr', 'lg', 'bc', 'rg', 'mn', 'sg', 'ntd', 'pk'];
+const phonePath = (kind, code) => (kind === 'lg' ? `/lg?room=${code}` : kind === 'bc' ? `/bc?room=${code}` : kind === 'rg' ? `/rg?room=${code}` : kind === 'mn' ? `/mn?room=${code}` : kind === 'sg' ? `/sg?room=${code}` : kind === 'ntd' ? `/ntd?room=${code}` : kind === 'pk' ? `/pk?room=${code}` : `/?room=${code}`);
 async function createRoom(socket, kind = 'wr', test = false) {
   const code = newCode();
   const hooks = {
@@ -132,7 +139,7 @@ async function createRoom(socket, kind = 'wr', test = false) {
     blast: (ev, data) => io.to(`room:${code}`).emit(ev, data), // tiny instant messages to everyone in the room (bids)
     host: (ev, data) => io.to(`host:${code}`).emit(ev, data), // straight to the TV (Shotgun's controls)
   };
-  const game = kind === 'lg' ? new LandGrab(code, hooks, { test }) : kind === 'bc' ? new BidCoin(code, hooks, { test }) : kind === 'rg' ? new Rigged(code, hooks, { test }) : kind === 'mn' ? new Mansion(code, hooks, { test }) : kind === 'ntd' ? new NothingToDeclare(code, hooks, { test }) : kind === 'sg' ? new Shotgun(code, hooks, { test }) : new Game(code, hooks);
+  const game = kind === 'lg' ? new LandGrab(code, hooks, { test }) : kind === 'bc' ? new BidCoin(code, hooks, { test }) : kind === 'rg' ? new Rigged(code, hooks, { test }) : kind === 'mn' ? new Mansion(code, hooks, { test }) : kind === 'ntd' ? new NothingToDeclare(code, hooks, { test }) : kind === 'pk' ? new Planked(code, hooks, { test }) : kind === 'sg' ? new Shotgun(code, hooks, { test }) : new Game(code, hooks);
   game.kind = kind;
   // pause, resume and quit from any phone (every game except the old Writers' Room)
   if (kind !== 'wr') pausable.install(game, { shift: (dt) => game.shiftClock?.(dt) });

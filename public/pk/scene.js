@@ -185,5 +185,5 @@
   const parse = (s) => { const m = /^([A-G]b?)(\d)$/.exec(s); return m ? hz(m[1], +m[2]) : 0; };
   function band(show, t0, from) { const { musicBus } = Snd.bus(); for (const m of show.music) { const T = TUNES[m.k], b = 60 / T.bpm; for (let i = 0; m.t0 + i * b < m.t1 - .05; i++) { const at = m.t0 + i * b; if (at < from) continue; const f = parse(T.bass[i % T.bass.length]); if (f) Snd.play('tuba', t0 + at, .75, f / 110, musicBus); if (T.w ? i % 3 : (m.k === 'sneak' || m.k === 'title') && i % 2) Snd.play('tick', t0 + at, .28, 1, musicBus); for (let k = 0; k < 2; k++) { const g = parse(T.mel[(i * 2 + k) % T.mel.length]); if (g && at + k * b / 2 < m.t1 - .05) Snd.play(T.i, t0 + at + k * b / 2, T.i === 'reed' ? .34 : .8, g / (T.i === 'reed' ? 440 : 220), musicBus); } } } }
 
-  G.Scene = { LINES, build, frame, band, prepare: () => { W = World.make(); }, TUNES };
+  G.Scene = { parts: { sails, flag, iris, caption: (c, q) => caption(c, q), get W() { return W; } }, LINES, build, frame, band, prepare: () => { W = World.make(); }, TUNES };
 })(window);

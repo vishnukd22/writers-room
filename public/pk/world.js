@@ -67,7 +67,7 @@
     if (o.dark) { c.save(); c.clip(); c.fillStyle = o.dark; c.beginPath(); c.moveTo(x0, y + 1600); for (const p of P) c.lineTo(p[0], p[1] + amp * 1.5 + Math.sin(p[0] * .02 + seed) * 10); c.lineTo(x1, y + 1600); c.fill(); c.restore(); }
     if (foam) for (let i = Math.floor((x0 + off) / len); i < (x1 + off) / len; i++) { const cx = (i + .5) * len - off; brush([[cx - len * .27, f(cx - len * .27) + 11], [cx, f(cx) + 9], [cx + len * .2, f(cx + len * .2) + 10]], o.fw || 8, { id: 400 + (i & 31) + seed, color: foam, start: .1, end: .1 }); if (R(i * 3.3 + seed) > .45) brush([[cx - len * .2, f(cx) + amp + 26], [cx - len * .05, f(cx) + amp + 21], [cx + len * .12, f(cx) + amp + 27]], (o.fw || 8) * .7, { id: 440 + (i & 31) + seed, color: foam, start: .1, end: .1 }); }
   }
-  const PX0 = 545, PY0 = 588, PL = 990;
+  const PX0 = 545, PY0 = 588; let PL = 990; // the plank's length can change: the last stand saws it shorter
   function plankAt(s, bend, wob = 0) { const u = s / PL, x = PX0 + s - Math.pow(bend / PL, 2) * .5 * s * u, y = PY0 + bend * Math.pow(u, 2.1) + Math.sin(u * Math.PI) * wob, d = 2.1 * bend / PL * Math.pow(Math.max(.0001, u), 1.1); return { x, y, a: Math.atan(d) }; }
   function plankPiece(s0, s1, bend, wob, o = {}) {
     const c = K.c, top = [], bot = [], n = 16; for (let i = 0; i <= n; i++) { const p = plankAt(lerp(s0, s1, i / n), bend, wob), h = 25; top.push([p.x, p.y]); bot.push([p.x - Math.sin(p.a) * h, p.y + Math.cos(p.a) * h]); }
@@ -83,5 +83,5 @@
     for (let i = 0; i < 14; i++) { const a = -Math.PI * (.12 + .76 * R(i * 5 + seed)), sp = h * (1.1 + R(i * 2 + seed) * 1.3), dx = Math.cos(a) * sp * v * .8, dy = Math.sin(a) * sp * v * 1.7 + 2.5 * h * v * v; if (dy < 60) G.Ink.sweat(x + dx, y + dy, .9 + R(i + seed) * 1.1, Math.atan2(Math.sin(a) + 2.2 * v, Math.cos(a)) - Math.PI / 2 + Math.PI); }
   }
   function fin(x, y, d, s) { shape([[x - 40 * d * s, y + 14], [x - 20 * d * s, y - 28 * s], [x + 22 * d * s, y - 66 * s, 1], [x + 20 * d * s, y - 20 * s], [x + 44 * d * s, y + 14]], '#5C5F8E', { id: 520 + d, w: 7, shade: [-6 * d, -4, 'rgba(43,10,74,.3)'] }); }
-  G.World = { make, sky, waves, plankAt, plankPiece, splash, fin, PL };
+  G.World = { make, sky, waves, plankAt, plankPiece, splash, fin, get PL() { return PL; }, setLen(v) { PL = v; }, PX0, PY0 };
 })(window);

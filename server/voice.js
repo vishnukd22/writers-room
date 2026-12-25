@@ -124,7 +124,7 @@ function get(text, voice, urgent = false, fast = false, speed = 1) {
     if (!r.buf) { byKey.delete(key); return null; }
     const id = crypto.randomBytes(8).toString('hex');
     store.set(id, { buf: r.buf, ts: Date.now() });
-    if (store.size > MAX) { const old = [...store.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, store.size - MAX); old.forEach(([k]) => store.delete(k)); for (const [k, v] of byKey) { v.then((vid) => { if (vid && !store.has(vid)) byKey.delete(k); }); } }
+    if (store.size > MAX) { const old = [...store.entries()].filter(([, x]) => !x.keep).sort((a, b) => a[1].ts - b[1].ts).slice(0, store.size - MAX); old.forEach(([k]) => store.delete(k)); for (const [k, v] of byKey) { v.then((vid) => { if (vid && !store.has(vid)) byKey.delete(k); }); } }
     return id;
   })();
   byKey.set(key, p);
@@ -188,18 +188,34 @@ async function status() {
 const PK_CRUMB = () => process.env.ELEVENLABS_PK_CRUMB_VOICE_ID || 'foXIVtPud2bVXegs8ibb';
 const PK_CHUNK = () => process.env.ELEVENLABS_PK_CHUNK_VOICE_ID || '00zrVqNnhnbqJQNWJdvO';
 const PK_MODEL = () => process.env.ELEVENLABS_PK_MODEL || 'eleven_v4';
+// Lines that were recorded before are kept as files in public/assets/pk-voice (see /planked/voice-pack), so they cost nothing and play at once.
+const pkDir = require('path').join(__dirname, '..', 'public', 'assets', 'pk-voice');
+let pkFiles = new Set(); try { pkFiles = new Set(require('fs').readdirSync(pkDir)); } catch (e) { /* none recorded yet */ }
+const pkName = (text, voice) => `${crypto.createHash('sha1').update(`${voice}|${text}`).digest('hex').slice(0, 16)}.mp3`;
+const pkMade = new Map(); // file name -> { id, fixed }
 // Like get(), but keeps the acting directions, uses v4 (v3 if v4 is refused) and never swaps in another narrator: a wrong voice is worse than none.
-// Resolves to { id } or { error, body }.
-function act(text, voice) {
+// Resolves to { id, url } or { error, body }. opts.later: this line isn't needed yet. opts.fixed: part of the game's script, so it goes in the voice pack.
+function act(text, voice, opts = {}) {
+  const file = pkName(text, voice); if (pkFiles.has(file)) return Promise.resolve({ id: file, url: `/assets/pk-voice/${file}` });
   if (!enabled()) return Promise.resolve({ error: 'no key' });
   const key = `act|${PK_MODEL()}|${voice}|${text}`;
-  if (byKey.has(key)) return byKey.get(key).then((id) => (id ? { id } : { error: 'failed' }));
+  if (byKey.has(key)) { if (!opts.later) promote(key); return byKey.get(key).then((id) => (id ? { id, url: `/audio/${id}` } : { error: 'failed' })); }
+  if (Date.now() < pausedUntil) return Promise.resolve({ error: 'out of credits' });
   let res; const p = (async () => {
-    await slot(true, key);
-    let r; try { r = await request(text, voice, PK_MODEL()); if (r.error === 400 || r.error === 422) r = await request(text, voice, 'eleven_v3'); } finally { release(); }
+    await slot(!opts.later, key);
+    let r; try { r = await request(text, voice, PK_MODEL()); if (r.error === 429 || r.error === 'timeout') { await new Promise((q) => setTimeout(q, 1500)); r = await request(text, voice, PK_MODEL()); } if (r.error === 400 || r.error === 422) r = await request(text, voice, 'eleven_v3'); } finally { release(); }
     if (!r.buf) { note(r.error, r.body); console.error('[voice] PLANKED! line failed:', r.error, r.body || ''); byKey.delete(key); res = { error: r.error, body: r.body }; return null; }
-    const id = crypto.randomBytes(8).toString('hex'); store.set(id, { buf: r.buf, ts: Date.now() }); res = { id }; return id;
+    const id = crypto.randomBytes(8).toString('hex'); store.set(id, { buf: r.buf, ts: Date.now(), keep: !!opts.fixed }); if (opts.fixed) pkMade.set(file, id); res = { id, url: `/audio/${id}` }; return id;
   })();
   byKey.set(key, p); return p.then(() => res);
 }
-module.exports = { act, PK_CRUMB, PK_CHUNK, status, enabled, get, audio, stripTags, speakable, NARRATOR, EXEC, LG, LG_SPEED, BC, BC_SID, RG, MN, SG, NTD, charVoices };
+// everything recorded so far, as one zip file (stored, not squashed: mp3s are already small)
+function pkZip() {
+  const T = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], dir = []; let off = 0, n = 0;
+  for (const [name, id] of pkMade) { const b = store.get(id)?.buf; if (!b) continue; const nm = Buffer.from(name), k = crc(b), h = Buffer.alloc(30), d = Buffer.alloc(46); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(33, 12); h.writeUInt32LE(k, 14); h.writeUInt32LE(b.length, 18); h.writeUInt32LE(b.length, 22); h.writeUInt16LE(nm.length, 26); d.writeUInt32LE(0x02014b50, 0); d.writeUInt16LE(20, 4); d.writeUInt16LE(20, 6); d.writeUInt16LE(33, 14); d.writeUInt32LE(k, 16); d.writeUInt32LE(b.length, 20); d.writeUInt32LE(b.length, 24); d.writeUInt16LE(nm.length, 28); d.writeUInt32LE(off, 42); parts.push(h, nm, b); dir.push(d, nm); off += 30 + nm.length + b.length; n++; }
+  const D = Buffer.concat(dir), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(n, 8); e.writeUInt16LE(n, 10); e.writeUInt32LE(D.length, 12); e.writeUInt32LE(off, 16); return { n, buf: Buffer.concat([...parts, D, e]) };
+}
+const pkCount = () => ({ files: pkFiles.size, made: pkMade.size });
+module.exports = { act, pkZip, pkCount, pkHas: (t, w) => pkFiles.has(pkName(t, w)), PK_CRUMB, PK_CHUNK, status, enabled, get, audio, stripTags, speakable, NARRATOR, EXEC, LG, LG_SPEED, BC, BC_SID, RG, MN, SG, NTD, charVoices };
