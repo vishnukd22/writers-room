@@ -1,4 +1,4 @@
-# Vishnu's Game Night: Nothing to Declare, Shotgun, Last Night in the Mansion, BID-COIN!, RIGGED! and Land Grab
+# Vishnu's Game Night: PLANKED!, Nothing to Declare, Shotgun, Last Night in the Mansion, BID-COIN! and Land Grab
 
 Party games for the TV and everyone's phones. Open `/tv` on the TV and pick one. Phones join with the code on screen.
 
@@ -100,7 +100,11 @@ One locker in the middle of the game is a mystery locker (no peeking). Most game
 
 **Testing on your own:** open `/tv/bidcoin?test`. The lobby has **Add a bot**, **Fill to 3**, **Remove bots** and **Start**. To be several players on one laptop, open `/bc?test` in several tabs. In a normal game, the first player's phone also has **Add a bot**, so two people can play against bots.
 
-## RIGGED!
+## PLANKED!
+
+A pirate hot seat game for 2 to 8 players, about 20 minutes. TV: `/tv/planked` (`?test` for bots). Phones: `/pk`.
+
+## RIGGED! (off the menu since Dec 2026, still playable at `/tv/rigged`)
 
 A trivia game show for 2 to 8 players (bots can fill seats), about 20 minutes. Everyone starts with $1,000 in Bucks. Bucks buy a head start in the final race, and whoever wins the race wins the show. Join at `/rg` (or type the code on the front page).
 

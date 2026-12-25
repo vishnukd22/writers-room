@@ -74,7 +74,7 @@
   .sg { --c: #4FB6FF; --cd: #17407A; }
   .mn { --c: #9B6BFF; --cd: #3B1C8C; }
   .bc { --c: #FFB21A; --cd: #B34A00; }
-  .rg { --c: #FF3D71; --cd: #8F0A30; }
+  .pk { --c: #FF5B3D; --cd: #8A1F12; }
   .lg { --c: #2BD4AE; --cd: #0B6E62; }
   /* every game gets the same frame: the art on top (shown whole, with a soft blurred fill behind it), the details below */
   .card { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
@@ -137,9 +137,9 @@
       <div class="shot" id="aBC"><div class="fallback" aria-hidden="true">💰</div></div>
       <div class="info"><div class="icon" id="iBC">💰</div><div class="txt"><b>BID-COIN!</b><span>Bid on mystery lockers. Pray there's a Rolex inside.</span><small>2 to 8 players, about 20 minutes</small></div><span class="play">Play</span></div>
     </a>
-    <a class="card rg" id="gRG" href="/tv/rigged">
-      <div class="shot" id="aRG"><div class="fallback" aria-hidden="true">🎙️</div></div>
-      <div class="info"><div class="icon" id="iRG">🎙️</div><div class="txt"><b>RIGGED!</b><span>Trivia with a crooked host. Anyone can win the race.</span><small>2 to 8 players, about 20 minutes</small></div><span class="play">Play</span></div>
+    <a class="card pk" id="gPK" href="/tv/planked">
+      <div class="shot" id="aPK"><div class="fallback" aria-hidden="true">🏴‍☠️</div></div>
+      <div class="info"><div class="icon" id="iPK">🏴‍☠️</div><div class="txt"><b>PLANKED! <em class="new">New</em></b><span>One friend in the hot seat. If they fail, everybody walks the plank.</span><small>2 to 8 players, about 20 minutes</small></div><span class="play">Play</span></div>
     </a>
     <a class="card lg" id="gLG" href="/tv/landgrab">
       <div class="shot" id="aLG"><div class="fallback" aria-hidden="true">🏡</div></div>
@@ -160,7 +160,7 @@
 </div>
 <script>
   const q = new URLSearchParams(location.search);
-  if (q.has('test')) { ['gLG', 'gBC', 'gRG', 'gMN', 'gSG', 'gNTD'].forEach((id) => { const a = document.getElementById(id); a.href += '?test'; }); document.getElementById('test').hidden = false; }
+  if (q.has('test')) { ['gLG', 'gBC', 'gPK', 'gMN', 'gSG', 'gNTD'].forEach((id) => { const a = document.getElementById(id); a.href += '?test'; }); document.getElementById('test').hidden = false; }
   // music while everyone decides. Browsers only allow sound after someone has clicked or pressed a key,
   // so if it can't start straight away it starts on the first click or key press. Your on/off choice is remembered.
   const tune = document.getElementById('tune'); const tuneText = document.getElementById('tuneText'); const skip = document.getElementById('skip');
@@ -201,8 +201,8 @@
     const find = (n) => ['webp', 'png', 'jpg'].map((e) => `${n}.${e}`).find((f) => m.img.includes(f));
     const art = (id, ...names) => { for (const n of names) { const f = find(n); if (f) { document.getElementById(id).innerHTML = `<img class="fill" src="/assets/img/${f}" alt="" aria-hidden="true"><img class="art" src="/assets/img/${f}" alt="">`; return; } } };
     const icon = (id, n) => { const f = find(n); if (f) document.getElementById(id).innerHTML = `<img src="/assets/img/${f}" alt="">`; };
-    art('aBC', 'bc-title'); art('aRG', 'rg-title'); art('aLG', 'lg-title'); art('aMN', 'mn-title'); art('aSG', 'sg-logo'); art('aNTD', 'ntd-logo');
-    icon('iBC', 'gn-icon-bc'); icon('iRG', 'gn-icon-rg'); icon('iLG', 'gn-icon-lg'); icon('iMN', 'gn-icon-mn'); icon('iSG', 'gn-icon-sg'); icon('iNTD', 'gn-icon-ntd');
+    art('aBC', 'bc-title'); art('aPK', 'pk-card'); art('aLG', 'lg-title'); art('aMN', 'mn-title'); art('aSG', 'sg-logo'); art('aNTD', 'ntd-logo');
+    icon('iBC', 'gn-icon-bc'); icon('iPK', 'gn-icon-pk'); icon('iLG', 'gn-icon-lg'); icon('iMN', 'gn-icon-mn'); icon('iSG', 'gn-icon-sg'); icon('iNTD', 'gn-icon-ntd');
     const tracks = ['gn-menu.mp3', 'gn-menu-2.mp3', 'gn-menu-3.mp3', 'gn-menu-4.mp3', 'gn-menu-5.mp3', 'gn-menu-6.mp3', 'gn-menu-7.mp3', 'gn-menu-8.mp3', 'gn-menu-9.mp3'].filter((f) => (m.music || []).includes(f));
     startMusic(tracks.length ? tracks : ['ntd-lobby.mp3'].filter((f) => (m.music || []).includes(f)));
     const logo = find('gn-neon') || find('gn-logo'); if (logo) document.getElementById('brand').innerHTML = `<img src="/assets/img/${logo}" alt="Vishnu's Game Night">`;
