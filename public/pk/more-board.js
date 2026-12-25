@@ -14,8 +14,8 @@
     share: (p) => [`${n(p.res)} of 2`, `<canvas id="sh" width="960" height="600"></canvas><p class="q" style="font-size:44px">${p.last ? (!p.last.done ? 'Is it fair?' : p.last.ok ? 'Fair! Nobody fights.' : 'Not fair!') : `Cut ${esc(p.t)} between ${50 - p.tol} and ${50 + p.tol}`}</p>`],
     boom: (p) => [`${p.safe} of 5`, `${q(p.t)}<div class="brl">${p.b.map((t, i) => { const o = p.open[i]; return `<div class="${o === true ? 'ok' : o === false ? 'no' : ''} ${p.fizz === i ? 'fz' : ''} ${o != null && !p.mine.includes(i) ? 'dim' : ''}"><img src="${o === false ? '/assets/pk-art/i-collision.webp' : I.barrelUrl(false)}" alt=""><span>${esc(t)}</span></div>`; }).join('')}</div>`],
     fuse: (p) => [`${p.got.length} of ${p.need}`, `${q(p.t)}<canvas id="fs" width="960" height="130" class="bare"></canvas><div class="chips">${p.got.map((x) => `<b>${esc(x)}</b>`).join('')}</div><div class="field ${p.last && !p.last.ok ? 'no' : ''}">${p.last && !p.last.ok ? (p.last.why === 'said' ? 'Already said!' : 'Not on the list!') : esc(p.typed) || '&nbsp;'}</div>`],
-    zoom: (p) => [`${n(p.res)} of 3`, `<div class="zmw"><canvas id="zm" width="530" height="530"></canvas>${p.o ? `<div class="zo">${p.o.map((o, i) => `<div class="${!p.last ? '' : i === p.last.right ? 'ok' : i === p.last.pick ? 'no' : 'dim'}">${esc(o)}</div>`).join('')}</div>` : `<div class="zo ask"><p class="q">${p.t ? esc(p.t) : 'What is it?'}</p></div>`}</div>${dots(4, p.res, p.i)}`],
-    dive: (p) => [`${p.bank} of ${p.need}`, `<div class="zmw"><canvas id="dv" width="560" height="620"></canvas><div class="gold"><small>Gold on the ship</small><b>${p.bank}</b><small>You need</small><b class="n">${p.need}</b><div class="gb"><i style="height:${Math.min(100, p.bank / p.need * 100)}%"></i></div><small class="${p.last ? ok(p.last) : ''}">${p.last ? (p.last.ok ? `+${p.last.v} safe!` : 'Dropped it all!') : '&nbsp;'}</small></div></div>`],
+    zoom: (p) => [`${n(p.res)} of 3`, `<div class="zmw"><canvas id="zm" width="520" height="520"></canvas>${p.o ? `<div class="zo">${p.o.map((o, i) => `<div class="${!p.last ? '' : i === p.last.right ? 'ok' : i === p.last.pick ? 'no' : 'dim'}">${esc(o)}</div>`).join('')}</div>` : `<div class="zo ask"><p class="q">${p.t ? esc(p.t) : 'What is it?'}</p></div>`}</div>${dots(4, p.res, p.i)}`],
+    dive: (p) => [`${p.bank} of ${p.need}`, `<div class="zmw"><canvas id="dv" width="560" height="605"></canvas><div class="gold"><small>Gold on the ship</small><b>${p.bank}</b><small>You need</small><b class="n">${p.need}</b><div class="gb"><i style="height:${Math.min(100, p.bank / p.need * 100)}%"></i></div><small class="${p.last ? ok(p.last) : ''}">${p.last ? (p.last.ok ? `+${p.last.v} safe!` : 'Dropped it all!') : '&nbsp;'}</small></div></div>`],
   };
   const two = (id) => { const c = $(`#${id}`); return c && c.getContext('2d'); };
   const paint = {
@@ -25,8 +25,8 @@
     penalty(p, now) { const c = two('pn'); if (c) M.penalty(c, p, now, live.cur); },
     share(p, now) { const c = two('sh'); if (c) M.share(c, 960, 600, 600, p, now, p.last ? null : live.line); },
     fuse(p, now, S) { const c = two('fs'); if (c) M.fuse(c, 960, 130, S.phase === 'PLAY' ? M.clamp((S.endsAt - now) / (p.len * 1000), 0, 1) : 0, now); },
-    zoom(p, now) { const c = two('zm'); if (c) M.zoom(c, 530, p, now); },
-    dive(p, now, S) { const c = two('dv'); if (c) M.dive(c, 560, 620, p, live.me || { x: 150, y: 0, air: p.air, got: [], h: 0 }, now, S.players.find((x) => x.id === S.d.who)?.who); },
+    zoom(p, now) { const c = two('zm'); if (c) M.zoom(c, 520, p, now); },
+    dive(p, now, S) { const c = two('dv'); if (c) M.dive(c, 560, 605, p, live.me || { x: 150, y: 0, air: p.air, got: [], h: 0 }, now, S.players.find((x) => x.id === S.d.who)?.who); },
   };
   // for things that belong to one question, a new question clears them
   let sig = ''; function fresh(S) { const p = S.ch?.pub; const s = p ? `${S.seat}${S.stand?.i}|${S.ch.key}|${p.i ?? ''}|${(p.shots || []).length}|${p.last ? 1 : 0}` : ''; if (s !== sig) { sig = s; live.cur = live.line = null; live.v = null; if (!p || !p.shots) live.aim = null; if (!p || S.ch.key !== 'dive') live.me = null; } }

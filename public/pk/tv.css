@@ -93,7 +93,7 @@ h1, h2, h3, .big { font-family: Piedra, Impact, sans-serif; font-weight: 400; ma
 .tsum { font: 400 170px/1 Piedra; } .tiles.jum i.gone { opacity: .22; } .grid.pics i { display: grid; place-items: center; overflow: hidden; } .grid.pics img { width: 88%; height: 88%; object-fit: contain; }
 
 /* the newer challenges */
-#board canvas.bare { border: 0; background: none; border-radius: 0; } #cn, #pn, #sh { width: 880px; height: 550px; } #gl { width: 940px; height: 280px; } #fs { width: 960px; height: 130px; }
+#board canvas.bare { border: 0; background: none; border-radius: 0; } #cn, #pn, #sh { width: 848px; height: 530px; } #mj { width: 420px; height: 420px; } #gl { width: 940px; height: 280px; } #fs { width: 960px; height: 130px; }
 .field { font: 400 84px/1.05 Piedra, sans-serif; min-height: 118px; width: 100%; display: grid; place-content: center; text-align: center; background: #fff; border: 7px solid var(--ink); border-radius: 20px 28px 18px 26px; white-space: nowrap; overflow: hidden; } .field.ok { background: #6BE0A0; } .field.no { background: #FF7A66; animation: shk .3s; }
 .emo { font-size: 178px; line-height: 1.15; white-space: nowrap; } .gaps { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 40px; } .gaps b { display: flex; gap: 9px; } .gaps i { width: 36px; height: 11px; background: var(--ink); border-radius: 4px; }
 .nos { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; } .nos s { font-size: 46px; color: var(--red); border: 5px solid var(--ink); background: #fff; border-radius: 14px; padding: 2px 20px 8px; text-decoration-thickness: 5px; }
