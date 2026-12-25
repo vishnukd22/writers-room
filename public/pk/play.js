@@ -15,7 +15,7 @@
   socket.on('state', (s) => { W.syncClock(s.now); const old = S; S = window.__S = s; if (old && s.phase === 'GRAB' && old.phase !== 'GRAB' && s.d.who === s.me.id) buzz([80, 60, 160]); if (old && s.phase === 'VERDICT' && s.d.shown && !old.d.shown) buzz(s.d.res === 'win' ? [40, 40, 40] : 260); render(); });
 
   // ---------------------------------------------------------------- your prisoner, alive on the phone
-  let puppet = null; setInterval(() => { const cv = $('canvas.me'); if (!cv || !S) return; if (!puppet || puppet.cv !== cv) puppet = { cv, cx: cv.getContext('2d') }; const K = Ink.K, t = performance.now() / 1000; K.c = puppet.cx; K.boil = Math.floor(t * 8) % 4; Ink.reset(); K.c.setTransform(1, 0, 0, 1, 0, 0); K.c.clearRect(0, 0, cv.width, cv.height); Crew.draw(cv.dataset.who, { x: 250, y: 575, s: 1.62, mood: cv.dataset.mood, t, seed: 3 }); }, 84);
+  let puppet = null; setInterval(() => { const cv = $('canvas.me'); if (!cv || !S) return; if (!puppet || puppet.cv !== cv) puppet = { cv, cx: cv.getContext('2d') }; const K = Ink.K, t = performance.now() / 1000; K.c = puppet.cx; K.boil = Math.floor(t * 8) % 4; Ink.reset(); K.c.setTransform(1, 0, 0, 1, 0, 0); K.c.clearRect(0, 0, cv.width, cv.height); Crew.draw(cv.dataset.who, { x: 250, y: 580, s: Math.min(2.3, Art.fit(cv.dataset.who, 400, 455)), mood: cv.dataset.mood, t, seed: 3 }); }, 84);
   const me = (mood, who) => `<canvas class="me" width="500" height="600" data-who="${who || S.me.who}" data-mood="${mood}"></canvas>`;
   const P = (id) => S.players.find((p) => p.id === id), name = (id) => esc(P(id)?.name || 'Someone');
 
@@ -108,7 +108,8 @@
   }
 
   // ---------------------------------------------------------------- drawing the screen and hearing taps
-  function render() { if (!S?.me) return; const f = screens[S.phase]; if (!f) return; const [k, h, after] = f(); const b = document.body.classList, hot = ['GRAB', 'CARD', 'READY', 'PLAY'].includes(S.phase) && S.d.who === S.me.id; b.toggle('hot', hot); for (const r of ['win', 'near', 'fail']) b.toggle(r, S.phase === 'VERDICT' && !!S.d.shown && S.d.res === r); if (k !== skey) { skey = k; $('#main').innerHTML = h; after?.(); } if (!hot) typedFor = null; curse(); }
+  Art.load().then(() => render());
+  function render() { if (!S?.me || !Art.on) return; const f = screens[S.phase]; if (!f) return; const [k, h, after] = f(); const b = document.body.classList, hot = ['GRAB', 'CARD', 'READY', 'PLAY'].includes(S.phase) && S.d.who === S.me.id; b.toggle('hot', hot); for (const r of ['win', 'near', 'fail']) b.toggle(r, S.phase === 'VERDICT' && !!S.d.shown && S.d.res === r); if (k !== skey) { skey = k; $('#main').innerHTML = h; after?.(); } if (!hot) typedFor = null; curse(); }
   const main = $('#main');
   main.addEventListener('pointerdown', (e) => { // taps count the moment a finger lands: it matters against the clock
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;

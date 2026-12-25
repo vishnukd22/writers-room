@@ -4,7 +4,7 @@
   const $ = (s) => document.querySelector(s), socket = window.__gnSocket, Q = new URLSearchParams(location.search), test = Q.has('test'); let S = null, code = null, lastFx = 0, started = false, capTimer = null, lastTick = 0, lastSmash = null;
   const cv = $('#c'), cx = cv.getContext('2d');
   const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $('#stage').style.transform = `translate(${(innerWidth - 1920 * s) / 2}px, ${(innerHeight - 1080 * s) / 2}px) scale(${s})`; }; addEventListener('resize', fit); fit();
-  await Promise.all([W.ready, document.fonts.load('40px Piedra').catch(() => {}), document.fonts.load('40px Boogaloo').catch(() => {})]);
+  await Promise.all([W.ready, Art.load(true), document.fonts.load('40px Piedra').catch(() => {}), document.fonts.load('40px Boogaloo').catch(() => {})]);
   const img = (n) => new Promise((r) => { const u = W.img(n); if (!u) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = u; }); const [seat, under] = await Promise.all([img('pk-seat'), img('pk-under')]); if (W.img('pk-logo')) Board.setLogo(W.img('pk-logo')); Show.prepare({ seat, under });
 
   // which sound each game event makes on its own (the cartoon plays the rest)

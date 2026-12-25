@@ -5,7 +5,7 @@
   const put = (el, h) => { if (el.__h !== h) { el.__h = h; el.innerHTML = h; return true; } return false; };
   let world = null; fetch('/pk/world.json').then((r) => r.json()).then((w) => { world = w; }).catch(() => {});
   // a still portrait of a prisoner
-  const face = (who, mood = 'idle', s = 1) => I.url(`face-${who}-${mood}-${s}`, 300, 360, () => G.Crew.draw(who, { x: 150, y: 345, s: s * .98, mood, t: 1.31, seed: 2, look: [0, 0] }));
+  const face = (who, mood = 'idle', s = 1) => I.url(`face-${who}-${mood}-${s}`, 300, 360, () => G.Crew.draw(who, { x: 150, y: 350, s: s * G.Art.fit(who, 290, 322), mood, t: 1.31, seed: 2, look: [0, 0] }));
   const dots = (n, res, i) => `<div class="dots">${Array.from({ length: n }, (_, k) => `<i class="${res[k] === true ? 'ok' : res[k] === false ? 'no' : k === i ? 'now' : ''}">${res[k] === true ? '✓' : res[k] === false ? '✗' : k + 1}</i>`).join('')}</div>`;
   const q = (t) => `<p class="q ${t.length > 62 ? 'long' : ''}">${esc(t)}</p>`;
   const live = { st: [], cur: null, ball: null, w: null };

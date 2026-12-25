@@ -106,7 +106,7 @@ app.get('/pk', (_q, r) => r.sendFile(path.join(PUBLIC, 'pk-play.html')));
 app.get('/planked/stats', (_q, r) => r.json(PK_STATS));
 // every line the pirates have recorded, as a zip. Put the files in public/assets/pk-voice and they never need recording again.
 app.get('/planked/voice-pack', (_q, r) => { const z = voice.pkZip(); if (!z.n) return r.status(404).send('Nothing recorded yet. Open PLANKED! on the TV, join from a phone, wait three minutes, then try again.'); r.set('Content-Type', 'application/zip'); r.set('Content-Disposition', 'attachment; filename="planked-voices.zip"'); r.send(z.buf); });
-app.get('/planked-test', (_q, r) => r.sendFile(path.join(PUBLIC, 'planked-test.html')));
+app.get('/planked-test', (_q, r) => r.redirect('/tv/planked')); // the first test scene, now replaced by the real game
 app.use('/vendor/gsap', express.static(path.join(NM, 'gsap', 'dist'), { maxAge: '30d' }));
 app.get('/planked-test/lines', async (_q, r) => {
   r.set('Cache-Control', 'no-store');
