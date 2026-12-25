@@ -22,10 +22,30 @@ export function createDrive(world, st, car, opts = {}) {
   const a0 = tr.at(st.startS);
   const L0 = key === 'park' ? 0.5 : LANE;
   const S = { x: a0.p.x + a0.r.x * L0, z: a0.p.z + a0.r.z * L0, h: a0.head, y: 0, v: 0, steerS: 0, yawRate: 0, vy: 0, air: false, roll: 0, rollV: 0,
-    gear: 'D', nitro: 3, nitroT: 0, lights: key === 'night', battery: 100, s: st.startS, lat: LANE, off: false, done: false, pit: false, t: 0, hold: 0, splashT: 0, finishT: 0, crash: 0, bumpT: 0, horned: 0 };
+    gear: 'D', nitro: 3, nitroT: 0, lights: key === 'night', battery: 100, s: st.startS, lat: LANE, off: false, done: false, pit: false, t: 0, hold: 0, splashT: 0, finishT: 0, crash: 0, bumpT: 0, horned: 0,
+    hDir: 0, hT: 0, graceT: 0, bal: 0, kick: 0, err: 0, slideT: 0, hugOk: true, look: 3, pillowT: 0, jolts: 0, gap: null };
   const out = { hits: [], events: [] };
   let acc = 0; let accKind = 'hit'; let accT = 0; const cool = {};
-  const hit = (amt, kind, cd = 0.35) => { if (cool[kind] && S.t - cool[kind] < cd) return; cool[kind] = S.t; acc += amt; if (amt >= 1.5 || kind !== 'offroad') accKind = kind; };
+  // Every hit costs half what it used to, and after a real crash there is a moment of grace, so one crash never turns into five.
+  // A pillow under the cake (the Lookout) and a good hug (the Cake Hugger) soften it further.
+  const DMG = 0.5; const GRACE = 1.5;
+  const hugMul = () => (S.hugBot ? 0.8 : S.hugOk ? 0.6 : 1);
+  const hit = (amt, kind, cd = 0.35) => {
+    if (cool[kind] && S.t - cool[kind] < cd) return; cool[kind] = S.t;
+    if (kind !== 'splash' && S.t < S.graceT) return;
+    const big = amt >= 3 && kind !== 'offroad';
+    amt *= DMG * (S.pillowT > 0 ? 0.4 : 1) * (kind === 'offroad' ? 1 : hugMul());
+    acc += amt; if (amt >= 0.75 || kind !== 'offroad') accKind = kind;
+    if (big) { S.graceT = S.t + GRACE; S.kick += (Math.random() < 0.5 ? -1 : 1) * 0.7; S.jolts++; }
+  };
+  // cruise control: the car drives itself forward at the stage's speed and eases off for sharp bends. The Pedals player brakes.
+  const CRUISE = { rush: 19, park: 7, night: 14, jump: 27, chase: 19, pit: 18, dunes: 13 };
+  function cruise() {
+    if (S.gear === 'R') return S.v > -2.2 ? 1 : 0;
+    const n = tr.nearest(S.x, S.z, S.s); let kA = 0; for (let x = 4; x < 34; x += 3) kA = Math.max(kA, Math.abs(tr.at(n.s + x).k));
+    const vT = Math.min(CRUISE[key] || 18, Math.sqrt(30 / Math.max(kA, 1e-4)));
+    return S.v < vT - 0.4 ? 1 : 0;
+  }
   const ev = (k, data) => out.events.push({ k, ...data });
   const steerBuf = []; // the desert's slow steering
   let prevV = 0; let prevPos = new THREE.Vector3(S.x, 0, S.z); let prevVel = new THREE.Vector3(); let yPrev = 0; let vyG = 0;
@@ -86,6 +106,13 @@ export function createDrive(world, st, car, opts = {}) {
     if (key !== 'park' && key !== 'pit' && key !== 'jump' && kA < 0.006 && S.v > 18 && S.nitro > 0 && S.nitroT <= 0 && Math.random() < 0.004) o.nitro = true;
     if (st.dyn.some((d) => d.kind === 'car' && d.lane > 0 && d.s - n.s > 16 && d.s - n.s < 30 && !d.pull)) o.horn = true;
     if (S.air) o.lean = clamp(S.roll * 2.6 + S.rollV * 0.6, -1, 1);
+    // a bot Lookout uses its gadget when it helps
+    if (S.look > 0) {
+      if (key === 'chase' && S.boxT > 1.1) o.look = true;
+      if (key === 'night' && st.dyn.some((d) => d.kind === 'animal' && (d.state === 'freeze' || d.state === 'wander') && d.s - n.s > 6 && d.s - n.s < 30 && Math.abs(d.lat) < W / 2 + 1)) o.look = Math.random() < 0.05;
+      if (key === 'rush' && st.dyn.some((d) => d.kind === 'car' && d.v > 0 && d.s - n.s > 8 && d.s - n.s < 22 && Math.abs((d.lat ?? d.lane) - S.lat) < 2)) o.look = Math.random() < 0.02;
+      if ((key === 'jump' && S.air && S.vy < 0) || (key === 'dunes' && S.pillowT <= 0 && Math.random() < 0.003)) o.look = S.pillowT <= 0;
+    }
     return o;
   }
 
@@ -95,8 +122,18 @@ export function createDrive(world, st, car, opts = {}) {
     if (S.done || S.pit) { idle(dt); return out; }
     S.t += dt;
     const ap = auto(dt);
+    // testing only (?test&fakehuman on the TV): a person-like driver who presses Left/Right buttons a quarter second late, and a person on the brake
+    if (opts.fakeHuman) {
+      const want = ap.left - ap.right; (S.fq || (S.fq = [])).push({ t: S.t, w: want, b: ap.brake }); let q = S.fq[0]; while (S.fq.length > 1 && S.fq[0].t < S.t - 0.25) q = S.fq.shift();
+      mask.left = mask.right = mask.brake = false; human.left = q.w > 0.18 ? 1 : 0; human.right = q.w < -0.18 ? 1 : 0; human.brake = q.b; if (mask.gear && ap.gear && ap.gear !== S.gear) human.edges.gear = true;
+    }
     // each control comes from its owner's phone, or from the autopilot if a bot (or nobody) has it
-    const c = {}; for (const k of ['left', 'right', 'gas', 'brake']) c[k] = mask[k] ? ap[k] : clamp(Number(human[k]) || 0, 0, 1);
+    const c = {}; for (const k of ['left', 'right', 'brake']) c[k] = mask[k] ? ap[k] : clamp(Number(human[k]) || 0, 0, 1);
+    // gas: a person (old games), the autopilot when bots have the wheel and the pedals, otherwise cruise control
+    const botCar = mask.left && mask.brake;
+    c.gas = !mask.gas ? clamp(Number(human.gas) || 0, 0, 1) : botCar ? ap.gas : (c.brake ? 0 : cruise());
+    if (mask.look && ap.look) human.edges.look = true;
+    S.hugBot = !!mask.hug; S.hugger = mask.hug ? 0 : clamp(Number(human.hug) || 0, -1, 1);
     if (mask.gear && ap.gear && ap.gear !== S.gear) human.edges.gear = true;
     if (mask.nitro && ap.nitro) human.edges.nitro = true;
     if (mask.horn && ap.horn && S.t - S.horned > 2.5) human.edges.horn = true;
@@ -106,13 +143,19 @@ export function createDrive(world, st, car, opts = {}) {
     if (human.edges.gear) { S.gear = S.gear === 'D' ? 'R' : 'D'; ev('gear', { g: S.gear }); }
     if (human.edges.nitro && S.nitro > 0 && S.nitroT <= 0 && S.gear === 'D') { S.nitro--; S.nitroT = 1.6; ev('nitro'); }
     if (human.edges.horn) { S.horned = S.t; ev('horn'); for (const d of st.dyn) { if (d.kind === 'car' && d.lane > 0 && d.s - S.s > 0 && d.s - S.s < 32) d.pull = 3.2; if (d.kind === 'animal' && d.state !== 'gone' && d.s - S.s > -4 && d.s - S.s < 48 && d.state !== 'flee') { d.state = 'flee'; d.fleeLat = (d.lat === 0 ? 1 : Math.sign(d.lat)) * (W / 2 + 10); ev('scared', { type: d.type }); } } }
+    if (human.edges.look && S.look > 0) gadget();
     human.edges = {};
-    // steering (the sand delays it)
-    let steer = c.left - c.right;
-    if (key === 'dunes') { // only people feel the sand lag; the autopilot already allows for it
-      const hs = (mask.left ? 0 : c.left) - (mask.right ? 0 : c.right); const bs = steer - hs;
-      steerBuf.push({ t: S.t, s: hs }); let d = steerBuf.delayed ?? 0; while (steerBuf.length && steerBuf[0].t <= S.t - 0.35) d = steerBuf.shift().s; steerBuf.delayed = d; steer = clamp(d + bs, -1, 1); }
-    const rate = (key === 'dunes' ? 2.2 : 3.2) * (Math.abs(steer) < Math.abs(S.steerS) ? 1.4 : 1); // full lock in about a third of a second, back to centre a little quicker
+    // steering. People press buttons: a tap nudges, holding builds the turn up over half a second, letting go straightens the wheels.
+    const humanWheel = !(mask.left && mask.right); const LOCK = key === 'park' || key === 'pit' ? 0.85 : 0.6;
+    let steer;
+    if (humanWheel) {
+      const dir = (c.left > 0 ? 1 : 0) - (c.right > 0 ? 1 : 0);
+      if (dir !== S.hDir) { S.hDir = dir; S.hT = 0; } else S.hT += dt;
+      steer = dir * Math.min(1, 0.3 + S.hT * 1.0) * LOCK; // full turn after about 0.7 seconds of holding
+    } else steer = c.left - c.right;
+    if (key === 'dunes' && humanWheel) { // only people feel the sand lag; the autopilot already allows for it
+      steerBuf.push({ t: S.t, s: steer }); let d = steerBuf.delayed ?? 0; while (steerBuf.length && steerBuf[0].t <= S.t - 0.35) d = steerBuf.shift().s; steerBuf.delayed = d; steer = d; }
+    const rate = (key === 'dunes' ? 2.2 : 3.2) * (Math.abs(steer) < Math.abs(S.steerS) ? (humanWheel ? 1.8 : 1.4) : 1); // back to centre quicker than it turns
     S.steerS += clamp(steer - S.steerS, -rate * dt, rate * dt);
     // engine and brakes
     const n0 = tr.nearest(S.x, S.z, S.s); S.off = Math.abs(n0.lat) > W / 2 + 0.6;
@@ -126,9 +169,18 @@ export function createDrive(world, st, car, opts = {}) {
       if (S.off && Math.abs(S.v) > 8) { hit(1.2 * dt * 10, 'offroad', 0.9); if (Math.random() < 0.3) world.emit({ p: new THREE.Vector3(S.x, S.y + 0.3, S.z), v: new THREE.Vector3((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2), life: 0.9, s0: 0.4, s1: 1.8, color: key === 'dunes' ? 0xE8C690 : 0x9BC27A, alpha: 0.5 }); }
       // turning
       const grip = key === 'dunes' ? 0.8 : 1;
-      const yawT = S.steerS * 1.75 * clamp(Math.abs(S.v) / 6, 0, 1) * (1 - 0.42 * Math.min(1, Math.abs(S.v) / 30)) * Math.sign(S.v || 1) * grip;
+      const fade = humanWheel ? 1 - 0.6 * Math.min(1, Math.abs(S.v) / 24) : 1 - 0.42 * Math.min(1, Math.abs(S.v) / 30); // people get softer steering at speed
+      const yawT = S.steerS * 1.75 * clamp(Math.abs(S.v) / 6, 0, 1) * fade * Math.sign(S.v || 1) * grip;
       S.yawRate += (yawT - S.yawRate) * Math.min(1, dt * 9); // the body follows the wheels, a moment later
       S.h += S.yawRate * dt;
+      // hands off the buttons: the car gently lines itself up with the road (not while parking or reversing)
+      // driving aids for people: hands off, the car drifts back into its own lane; near the kerb, it nudges you back onto the road
+      if (humanWheel && S.gear === 'D' && S.v > 4 && !nearSlot()) {
+        const rel = wrapA(S.h - tr.at(n0.s).head); const lat = n0.lat; const edge = W / 2 - 0.5;
+        if (S.hDir === 0 && Math.abs(rel) < 0.8) { const want = clamp((LANE - lat) * 0.05, -0.18, 0.18); S.h += (want - rel) * Math.min(1, dt * 1.8); }
+        if (lat > edge && rel > 0) S.h -= rel * Math.min(1, dt * (S.hDir === 1 ? 2.5 : 4));
+        if (lat < -edge && rel < 0) S.h -= rel * Math.min(1, dt * (S.hDir === -1 ? 2.5 : 4));
+      }
     }
     S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt;
     // ground height: dunes, the ramp, and the air
@@ -145,18 +197,28 @@ export function createDrive(world, st, car, opts = {}) {
         S.rollV += (Math.sin(S.t * 2.7) * 1.1 + Math.cos(S.t * 1.3) * 0.6 - lean * 3.6 - S.roll * 0.4) * dt; S.roll += S.rollV * dt; S.roll = clamp(S.roll, -1.2, 1.2);
         const landY = overRiver ? -6 : 0;
         if (overRiver && S.y < -0.6 && !S.splashT) { S.splashT = 1.4; S.v *= 0.3; hit(15, 'splash', 0); ev('splash'); for (let i = 0; i < 40; i++) world.emit({ p: new THREE.Vector3(S.x, 0.3, S.z), v: new THREE.Vector3((Math.random() - 0.5) * 8, 4 + Math.random() * 7, (Math.random() - 0.5) * 8), life: 1.2, s0: 0.5, s1: 0.2, color: Math.random() < 0.5 ? 0xBFE6FF : 0xFFFFFF, grav: -14, floor: 0.06 }); }
-        if (!overRiver && S.y <= landY) { const imp = Math.max(0, -S.vy - 11) * 0.7 + Math.abs(S.roll) * 22; if (imp > 1) hit(Math.min(20, imp), 'land', 0); ev('land', { imp }); S.y = 0; S.air = false; S.vy = 0; S.roll = 0; S.rollV = 0; car.cake.jolt(3 + imp * 0.4); }
+        if (!overRiver && S.y <= landY) { const imp = Math.max(0, -S.vy - 11) * 0.7 + Math.abs(S.roll) * 22; if (imp > 1) hit(Math.min(20, imp), 'land', 0); ev('land', { imp }); S.jolts++; S.kick += (Math.random() < 0.5 ? -1 : 1) * 0.6; S.y = 0; S.air = false; S.vy = 0; S.roll = 0; S.rollV = 0; car.cake.jolt(3 + imp * 0.4); }
       } else S.y = ground;
       if (S.splashT) { S.splashT -= dt; S.y = Math.max(-2.5, S.y); if (S.splashT <= 0) { S.splashT = 0; const b = tr.at(R.s - 75); S.x = b.p.x + b.r.x * LANE * 0.3; S.z = b.p.z + b.r.z * LANE * 0.3; S.h = b.head; S.v = 0; S.y = 0; S.air = false; S.roll = 0; S.s = R.s - 75; ev('respawn'); } }
     } else {
       S.y = ground;
-      if (st.hfn) { const vyg = (ground - yPrev) / Math.max(dt, 1e-3); const ayg = (vyg - vyG) / Math.max(dt, 1e-3); vyG = vyg; if (ayg < -55 && S.v > 13 && S.t - S.bumpT > 0.7) { S.bumpT = S.t; hit(2, 'bump', 0.7); car.cake.jolt(4); ev('bump'); } }
+      if (st.hfn) { const vyg = (ground - yPrev) / Math.max(dt, 1e-3); const ayg = (vyg - vyG) / Math.max(dt, 1e-3); vyG = vyg; if (ayg < -55 && S.v > 13 && S.t - S.bumpT > 0.7) { S.bumpT = S.t; hit(2, 'bump', 0.7); car.cake.jolt(4); S.kick += (Math.random() < 0.5 ? -1 : 1) * 0.45; S.jolts++; ev('bump'); } }
     }
     yPrev = ground;
+    // the kerb: just past the edge of the road it bounces the car back, a small knock instead of a crash into a building or a tree
+    if (!S.air && !nearSlot() && Math.abs(n.lat) > W / 2 + 0.9) {
+      const side = Math.sign(n.lat); const rel = wrapA(S.h - tr.at(n.s).head); const b = tr.at(n.s);
+      const over = Math.abs(n.lat) - (W / 2 + 0.9); S.x -= b.r.x * side * over; S.z -= b.r.z * side * over; S.lat = n.lat - side * over;
+      if (rel * side > 0) { S.h -= rel * 0.6; S.v *= 0.85; if (S.t - (S.kerbT || 0) > 0.8) { S.kerbT = S.t; acc += 0.6; car.cake.jolt(2); ev('bump'); } }
+    }
     // collisions
     if (!S.air) collide(dt);
     // traffic, cones, police
     stepDyn(dt);
+    balance(dt);
+    S.pillowT = Math.max(0, S.pillowT - dt);
+    S.gap = key === 'park' ? Math.round(Math.hypot(...(() => { const b = tr.at(sp.slot.s); return [b.p.x + b.r.x * sp.slot.lat - S.x, b.p.z + b.r.z * sp.slot.lat - S.z]; })()) * 10) / 10
+      : key === 'pit' ? Math.round(Math.hypot(...(() => { const b = tr.at(sp.pit.s); return [b.p.x + b.r.x * sp.pit.lat - S.x, b.p.z + b.r.z * sp.pit.lat - S.z]; })()) * 10) / 10 : null;
     // goals
     if (st.finishS != null && S.s >= st.finishS && !S.done) { S.done = true; ev('done'); }
     if (key === 'park') {
@@ -172,6 +234,27 @@ export function createDrive(world, st, car, opts = {}) {
     pose(dt, c, nitroOn);
     prevV = S.v;
     return out;
+  }
+  function nearSlot() { return (key === 'park' && Math.abs(S.s - sp.slot.s) < 30) || (key === 'pit' && Math.abs(S.s - sp.pit.s) < 30); }
+  // the cake in the back: turning pushes it to the outside, bumps knock it about. The Cake Hugger tilts their phone against it.
+  // bal > 0: sliding right. The hugger's tilt (left is negative) should cancel it.
+  function balance(dt) {
+    S.kick *= Math.pow(0.25, dt);
+    const push = clamp(S.yawRate * S.v / 16, -1, 1) + S.kick + Math.sin(S.t * 1.7) * 0.08;
+    S.bal += (clamp(push, -1, 1) - S.bal) * Math.min(1, dt * 4);
+    if (S.hugBot) { S.err = 0; S.hugOk = true; S.slideT = 0; return; }
+    S.err = clamp(S.bal + S.hugger, -1.5, 1.5); S.hugOk = Math.abs(S.err) < 0.3;
+    S.slideT = Math.abs(S.err) > 0.6 ? S.slideT + dt : Math.max(0, S.slideT - dt * 2);
+    if (S.slideT > 1.5) { S.slideT = 0; acc += 1; accKind = 'slide'; car.cake.jolt(3); ev('slide'); }
+  }
+  // the Lookout's gadget: three uses a stage, a different one for each road
+  function gadget() {
+    if (key === 'park' || key === 'pit') return; // the parking sensor is on their phone, nothing to press
+    S.look--;
+    if (key === 'rush') { for (const d of st.dyn) if (d.kind === 'car' && d.s - S.s > -2 && d.s - S.s < 70) d.pull = 5; ev('gadget', { g: 'wave' }); }
+    else if (key === 'night') { for (const d of st.dyn) if (d.kind === 'animal' && d.state !== 'gone' && d.s - S.s > -4 && d.s - S.s < 60) { d.state = 'flee'; d.fleeLat = (d.lat === 0 ? 1 : Math.sign(d.lat)) * (W / 2 + 12); } ev('gadget', { g: 'snack' }); }
+    else if (key === 'chase') { S.copCalm = S.t + 6; S.boxT = 0; (sp.cops || []).forEach((cp) => { if (cp.active && Math.abs(S.s - cp.s) < 45) { cp.s -= 25; cp.v *= 0.5; } }); ev('gadget', { g: 'confetti' }); }
+    else { S.pillowT = key === 'jump' ? 4 : 3; ev('gadget', { g: 'pillow' }); }
   }
   function idle(dt) { S.t += dt; S.v *= Math.pow(0.05, dt); pose(dt, { gas: 0, brake: 1 }, false); stepDyn(dt); }
 

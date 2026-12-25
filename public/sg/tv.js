@@ -67,7 +67,7 @@ async function ensureStage() {
   if (!['JOBS', 'DRIVE', 'ENTRANCE', 'PIT', 'RESULT'].includes(S.phase)) return;
   cur.building = sg.tok;
   if (cur.st) { cur.st.dispose(); cur.st = null; } if (cur.E) { cur.E.dispose(); cur.E = null; }
-  cur.drive = null; cur.ent = null; world.clearParts(); world.clearSkids(); resetInputs();
+  cur.drive = null; cur.ent = null; world.clearParts(); world.clearSkids(); resetInputs(); clearSplats(); splatT = 6; shots = 0; filmTok = sg.tok;
   if (sg.key === 'entrance') {
     car.g.visible = false; const E = await buildEntrance(world, sg.seed);
     if (cur.building !== sg.tok) { E.dispose(); return; }
@@ -77,7 +77,8 @@ async function ensureStage() {
     if (cur.building !== sg.tok) { st.dispose(); return; }
     car.g.visible = true; world.scene.add(world.skidMesh);
     car.cake.lean = clamp((100 - (S.cake || 100)) / 110, 0, 0.9); car.cake.g.visible = true;
-    cur.st = st; cur.drive = createDrive(world, st, car, { allBots: allBots() });
+    cur.st = st; cur.drive = createDrive(world, st, car, { allBots: allBots(), fakeHuman: TEST && Q.has('fakehuman') }); if (TEST) window.__dbg = cur.drive;
+    if (hasHuman('nav') && world.scene.fog && world.scene.fog.far) { world.scene.fog.near *= 0.6; world.scene.fog.far *= 0.65; } // the Navigator sees further than the TV does
     report({ type: 'track', pts: st.mapPts, marks: st.marks });
   }
   show.g.visible = false; cur.tok = sg.tok; cur.key = sg.key; cur.building = null;
@@ -98,17 +99,22 @@ function resetInputs() { inputs = {}; edges = {}; window.__sgIn = inputs; }
 function onInput(a) {
   if (!a || !a.p) return; const st = inputs[a.p] || (inputs[a.p] = {});
   const was = st[a.k]; st[a.k] = a.v;
-  if (a.v && !was && ['gear', 'nitro', 'horn', 'lights'].includes(a.k)) edges[a.k] = true;
+  if (a.v && !was && ['gear', 'nitro', 'horn', 'lights', 'look', 'photo'].includes(a.k)) edges[a.k] = true;
+  if (a.k === 'wipe' && a.v && !was) wipe();
 }
 const player = (id) => S.players.find((p) => p.id === id);
 const absent = (id) => { const p = id && player(id); return !p || p.bot || !p.connected || (TEST && Q.has('auto')); }; // ?test&auto: the autopilot drives for everyone
-function allBots() { return S && ['left', 'right', 'gas', 'brake'].every((k) => absent(S.owner?.[k])); }
+function allBots() { return S && ['left', 'right', 'brake'].every((k) => absent(S.owner?.[k])); }
+const hasHuman = (k) => !!(S?.owner?.[k] && !absent(S.owner[k])); // a real person has this job
 function controls() {
   const human = { edges }; edges = {};
-  for (const k of ['left', 'right', 'gas', 'brake']) human[k] = Math.max(0, ...Object.values(inputs).map((st) => Number(st[k]) || 0)); // the slider sends how far, not just on or off
+  for (const k of ['left', 'right', 'gas', 'brake']) human[k] = Math.max(0, ...Object.values(inputs).map((st) => Number(st[k]) || 0));
+  // Bee in the Car: while the bee is loose, the Driver's buttons are swapped
+  if (S.bee && S.bee.kind === 'bee' && !S.bee.cleared) [human.left, human.right] = [human.right, human.left];
+  human.hug = clamp(Number(inputs[S.owner?.hug]?.hug) || 0, -1, 1);
   const hum = S.players.filter((p) => !p.bot && p.connected);
   human.lean = hum.length ? clamp(hum.reduce((t, p) => t + (inputs[p.id]?.lean || 0), 0) / hum.length * 1.4, -1, 1) : 0;
-  const mask = {}; for (const k of ['left', 'right', 'gas', 'brake', 'gear', 'nitro', 'horn', 'lights']) mask[k] = absent(S.owner?.[k]);
+  const mask = {}; for (const k of ['left', 'right', 'gas', 'brake', 'gear', 'nitro', 'horn', 'lights', 'hug', 'look']) mask[k] = absent(S.owner?.[k]);
   mask.lean = hum.length === 0;
   return { human, mask };
 }
@@ -153,10 +159,13 @@ function tick(dt) {
     if ((ph === 'DRIVE' || ph === 'JOBS') && (paused || goIn > 0 || ph === 'JOBS')) { posT += dt; if (posT > 0.5) { posT = 0; sendPos(d); } } // the co-pilot's map shows up before GO
     if (ph === 'DRIVE' && !paused && goIn <= 0) {
       const { human, mask } = controls();
+      const snap = human.edges.photo; delete human.edges.photo;
       const out = d.step(dt, human, mask);
+      if (snap) takePhoto(d, false);
+      jobsTick(dt, d);
       for (const h of out.hits) report({ type: 'hit', amt: h.amt, kind: h.kind });
       for (const e of out.events) onEvent(e);
-      posT += dt; if (posT > 0.16) { posT = 0; sendPos(d); }
+      posT += dt; if (posT > 0.1) { posT = 0; sendPos(d); }
       d.camera(dt);
     } else if (ph === 'PIT') { d.step(dt, { edges: {} }, {}); pitCrew(dt); d.camera(dt); }
     else if (ph === 'DRIVE' || ph === 'JOBS') { d.camera(dt, ph === 'JOBS' ? 1 : clamp(goIn / 3500, 0, 1)); }
@@ -200,6 +209,8 @@ function onEvent(e) {
     case 'pit': fx('sg-wrench'); report({ type: 'pit' }); break;
     case 'say': report({ type: 'say', k: e.s }); if (e.s === 'steps') popOut('STEPS! KEEP IT LEVEL!'); else popOut(e.s === 'uncle' ? 'DANCING UNCLE!' : e.s === 'waiter' ? 'WAITER!' : 'TODDLER!'); fx('sg-gasp', { gap: 800 }); break;
     case 'stepsOk': popOut('SMOOTH!'); break;
+    case 'slide': fx('sg-wobble', { gap: 600 }); popOut('THE CAKE IS SLIDING!'); cakeHit(); break;
+    case 'gadget': gadgetFx(e.g); break;
     case 'fell': fx('sg-splat'); fx('sg-gasp'); report({ type: 'done', fell: true }); break;
     default: break;
   }
@@ -210,7 +221,11 @@ function popOut(html) { const p = $('#pop'); p.innerHTML = html; p.classList.rem
 function confetti() { const pos = car.g.position.clone(); for (let i = 0; i < 80; i++) world.emit({ p: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 10, 6 + Math.random() * 4, (Math.random() - 0.5) * 10)), v: new THREE.Vector3((Math.random() - 0.5) * 2, -1 - Math.random(), (Math.random() - 0.5) * 2), life: 2.4, s0: 0.22, s1: 0.22, color: [0xFF4F8B, 0xFFD23F, 0x3ED6A0, 0x4FB6FF][Math.floor(Math.random() * 4)], square: true, grav: -2, drag: 0.98, rot: 6 }); }
 
 // the engine note follows the speed; the siren follows the nearest police car
-function sendPos(d) { const cops = cur.st.special.cops?.filter((c) => c.active).map((c) => [Math.round(c.x), Math.round(c.z)]); report({ type: 'pos', x: Math.round(d.S.x * 10) / 10, z: Math.round(d.S.z * 10) / 10, h: Math.round(d.S.h * 100) / 100, p: Math.round(d.progress * 1000) / 1000, cops }); }
+function sendPos(d) {
+  const cops = cur.st.special.cops?.filter((c) => c.active).map((c) => [Math.round(c.x), Math.round(c.z)]);
+  report({ type: 'pos', x: Math.round(d.S.x * 10) / 10, z: Math.round(d.S.z * 10) / 10, h: Math.round(d.S.h * 100) / 100, p: Math.round(d.progress * 1000) / 1000, cops,
+    bal: Math.round(d.S.bal * 100) / 100, jo: d.S.jolts, haz: curPrompt || null, gap: d.S.gap, look: d.S.look, spl: Math.round(splats.reduce((t, x) => t + x.op, 0) * 10) / 10, film: FILM - shots });
+}
 let engEl = null; let sirEl = null;
 function loopEl(name) { const el = new Audio(`/assets/sfx/${name}.mp3`); el.loop = true; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; el.volume = 0; return el; }
 function engine(st, on) {
@@ -232,7 +247,9 @@ function onState() {
   if (['LOBBY', 'INTRO', 'MAP', 'END'].includes(ph) && show.g.visible && car.g.parent !== show.turn) toShowroom();
   if (['JOBS', 'DRIVE', 'ENTRANCE', 'PIT', 'RESULT'].includes(ph) && S.stage && cur.tok !== S.stage.tok) { if (car.g.parent !== world.scene) world.scene.add(car.g); ensureStage(); }
   document.body.dataset.phase = ph;
-  screen(); hud(); dolly(); music();
+  if (ph === 'INTRO' && P && P.phase !== 'INTRO') album = []; // a new game, a new album
+  screen(); hud(); dolly(); music(); bee();
+  if (ph !== 'DRIVE' && splats.length) clearSplats();
   // sounds the server asked for
   const fresh = (S.fx || []).filter((f) => f.id > lastFx);
   if (P === null) lastFx = Math.max(0, ...(S.fx || []).map((f) => f.id)); else fresh.forEach((f) => { lastFx = Math.max(lastFx, f.id); AV.fx(f.name, { gap: 200 }); });
@@ -263,7 +280,8 @@ function music() {
 }
 
 // ---------------------------------------------------------------- the screens between stages
-const ATOM = { left: ['Left', '#4FB6FF'], right: ['Right', '#FFD23F'], gas: ['Gas', '#3ED6A0'], brake: ['Brake', '#FF6B5A'], gear: ['Gearbox', '#C58BFF'], nitro: ['Nitro', '#FF8A3D'], horn: ['Horn', '#FF4F8B'], lights: ['Lights', '#FFF6E9'], nav: ['Map', '#9BE86B'] };
+const ATOM = { left: ['Left', '#4FB6FF'], right: ['Right', '#FFD23F'], gas: ['Gas', '#3ED6A0'], brake: ['Brake', '#FF6B5A'], gear: ['Gearbox', '#C58BFF'], nitro: ['Nitro', '#FF8A3D'], horn: ['Horn', '#FF4F8B'], lights: ['Lights', '#FFF6E9'],
+  hug: ['Hug the cake', '#FF9EC4'], wipe: ['Wipers', '#7FD3FF'], nav: ['Map', '#9BE86B'], ring: ['Rings', '#FFE27A'], photo: ['Camera', '#E7E1FF'], look: ['Gadget', '#3ED6A0'] };
 const chips = (atoms) => `<div class="chips">${atoms.map((a) => `<span class="chip" style="--c:${ATOM[a][1]}">${ATOM[a][0]}</span>`).join('')}</div>`;
 const nameOf = (id) => esc(player(id)?.name || 'Someone');
 let lastScreen = '';
@@ -295,11 +313,99 @@ function screen() {
   } else if (ph === 'END') {
     const art = x.ending === 'perfect' ? 'sg-end-perfect' : x.ending === 'damaged' ? 'sg-end-damaged' : 'sg-end-ruined';
     h = `<div class="scr end"><div class="art" style="background-image:url(/assets/img/${art}.webp)"></div><div class="box"><div class="card"><small>The cake</small><div class="pct">${x.cake}%</div><div class="stages">${(x.results || []).map((r) => `<span class="${r.lost > 12 || r.late ? 'bad' : ''}">${esc(SAYT[r.key] || r.key)} -${r.lost}%</span>`).join('')}</div></div>
+      ${album.length ? `<div class="album card"><small>The wedding album</small><img id="albumImg" src="${album[0].src}" alt=""><b id="albumCap">${esc(album[0].cap)}</b></div>` : ''}
       ${(x.awards || []).length ? `<div class="awards">${x.awards.map((a) => `<div class="card award"><small>${esc(a.title)}</small><b>${nameOf(a.who)}</b><small>${esc(a.text)}</small></div>`).join('')}</div>` : ''}</div></div>`;
   }
-  if (h !== lastScreen) { lastScreen = h; $('#screen').innerHTML = h; }
+  if (h !== lastScreen) { lastScreen = h; $('#screen').innerHTML = h; albumShow(ph === 'END'); }
 }
 const SAYT = { rush: 'Rush Hour', park: 'Parking', night: 'Night Road', jump: 'The Jump', chase: 'Police', pit: 'Pit Stop', dunes: 'Dunes' };
+
+// ---------------------------------------------------------------- the passengers' jobs on the TV
+let curPrompt = '';
+// Wipers: mud, bird droppings, bugs and sand land on the windscreen. The Wipers player rubs their phone to clear it.
+let splats = []; let splatT = 6; let mudT = 0; let splatId = 0;
+const SPLAT = { rush: ['bird', 'mud'], park: ['bird'], night: ['bug', 'bug', 'mud'], jump: ['mud', 'bird'], chase: ['mud', 'bird'], pit: ['oil'], dunes: ['sand', 'sand'] };
+function addSplat(kind) {
+  if (splats.length >= 7) return;
+  splats.push({ id: ++splatId, kind, op: 1, x: 12 + Math.random() * 70, y: 8 + Math.random() * 55, r: 16 + Math.random() * 14, rot: Math.random() * 360, born: performance.now() });
+  drawSplats(); AV.fx('sg-splat', { gap: 500, vol: 0.4 });
+}
+function wipe() {
+  if (!splats.length) return;
+  splats.forEach((x) => { x.op -= 0.25; }); splats = splats.filter((x) => x.op > 0.05);
+  AV.fx('sg-wiper', { gap: 350 }); const w = $('#wiper'); if (w) { w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
+  drawSplats();
+}
+function drawSplats() {
+  const g = $('#glass'); if (!g) return;
+  g.innerHTML = `<i id="wiper"></i>${splats.map((x) => `<span class="spl ${x.kind}" style="left:${x.x}%;top:${x.y}%;width:${x.r}vw;height:${x.r * 0.8}vw;opacity:${x.op};transform:rotate(${x.rot}deg)"></span>`).join('')}`;
+}
+function clearSplats() { splats = []; drawSplats(); }
+// Photographer: six shots a stage. A good shot has something in the frame: an animal, the police, a car, a crash, the car in the air.
+const FILM = 6; let shots = 0; let album = []; if (TEST) window.__albumN = () => album.length; let botShotT = 0; let albumTimer = null; let filmTok = null;
+function subjectInFrame(d) {
+  const S2 = d.S; const C = world.camera; const v = new THREE.Vector3();
+  if (S2.air) return 'Mid-air!';
+  if (S2.crash > 0.45) return 'Crash!';
+  const inFrame = (x, y, z) => { v.set(x, y, z).project(C); return v.z < 1 && Math.abs(v.x) < 0.42 && v.y > -0.25 && v.y < 0.55; };
+  for (const o of cur.st.dyn) {
+    if (o.kind === 'animal' && o.state !== 'gone' && Math.hypot(o.x - S2.x, o.z - S2.z) < 55 && inFrame(o.x, 1, o.z)) return o.type === 'goat' ? 'A goat!' : 'A camel!';
+    if (o.kind === 'cone' && o.hit && o.g.position.y > 0.5 && inFrame(o.x, o.g.position.y, o.z)) return 'Flying cone!';
+  }
+  for (const c of cur.st.special.cops || []) if (c.active && Math.hypot(c.x - S2.x, c.z - S2.z) < 45 && inFrame(c.x, 0.8, c.z)) return 'The police!';
+  for (const o of cur.st.dyn) if (o.kind === 'car' && o.g.visible && Math.hypot(o.x - S2.x, o.z - S2.z) < 30 && inFrame(o.x, 0.8, o.z)) return 'Traffic!';
+  return null;
+}
+function takePhoto(d, bot) {
+  if (filmTok !== S.stage?.tok) { filmTok = S.stage?.tok; shots = 0; }
+  if (shots >= FILM) return; shots++;
+  const what = subjectInFrame(d);
+  world.composer.render();
+  let src = null;
+  try { const c = document.createElement('canvas'); c.width = 400; c.height = 225; c.getContext('2d').drawImage(world.renderer.domElement, 0, 0, 400, 225); src = c.toDataURL('image/jpeg', 0.72); } catch (e) { src = null; }
+  AV.fx('lg-shutter', { gap: 150 });
+  const f = $('#flash'); if (f) { f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  const cap = what || 'Blurry. Very blurry.';
+  if (src && (what || album.length < 30)) album.push({ src, cap: `${S.stage?.title || ''}: ${cap}`, good: !!what });
+  if (album.length > 40) album = album.filter((a, i) => a.good || i > album.length - 30).slice(-40);
+  const pol = $('#polaroid'); if (pol && src) { pol.innerHTML = `<img src="${src}" alt=""><b>${esc(cap)}</b>`; pol.classList.remove('on'); void pol.offsetWidth; pol.classList.add('on'); }
+  report({ type: 'photo', good: !!what });
+  if (what && !bot && Math.random() < 0.35) report({ type: 'say', k: 'photo' });
+}
+function albumShow(on) {
+  clearInterval(albumTimer); if (!on || album.length < 2) return;
+  const pics = [...album.filter((a) => a.good), ...album.filter((a) => !a.good)].slice(0, 24); let i = 0;
+  albumTimer = setInterval(() => { i = (i + 1) % pics.length; const im = $('#albumImg'); const cp = $('#albumCap'); if (!im) { clearInterval(albumTimer); return; } im.src = pics[i].src; cp.textContent = pics[i].cap; }, 2600);
+}
+function gadgetFx(g) {
+  if (g === 'wave') { AV.fx('sg-horn', { gap: 200 }); popOut('MOVE OVER, PLEASE!'); }
+  if (g === 'snack') { AV.fx('mn-chomp'); popOut('SNACK TIME!'); report({ type: 'say', k: 'snack' }); }
+  if (g === 'confetti') { AV.fx('rg-boom'); popOut('CONFETTI CANNON!'); report({ type: 'say', k: 'confetti' }); const p = car.g.position; for (let i = 0; i < 120; i++) world.emit({ p: new THREE.Vector3(p.x, 1.6, p.z), v: new THREE.Vector3(Math.sin(cur.drive.S.h) * -(8 + Math.random() * 10) + (Math.random() - 0.5) * 6, 3 + Math.random() * 5, Math.cos(cur.drive.S.h) * -(8 + Math.random() * 10) + (Math.random() - 0.5) * 6), life: 2.2, s0: 0.22, s1: 0.22, color: [0xFF4F8B, 0xFFD23F, 0x3ED6A0, 0x4FB6FF][i % 4], square: true, grav: -5, drag: 0.97, rot: 6 }); }
+  if (g === 'pillow') { AV.fx('ntd-thud'); popOut('PILLOW UNDER THE CAKE!'); report({ type: 'say', k: 'pillow' }); }
+}
+// every frame of driving: splats arrive, bots do the passenger jobs
+function jobsTick(dt, d) {
+  const k = S.stage?.key;
+  if (S.owner?.wipe) {
+    splatT -= dt; if (splatT <= 0) { splatT = 7 + Math.random() * 7; { const pool = SPLAT[k] || ['mud']; addSplat(pool[Math.floor(Math.random() * pool.length)]); } }
+    if (d.S.off && Math.abs(d.S.v) > 8) { mudT -= dt; if (mudT <= 0) { mudT = 1.6; addSplat(k === 'dunes' ? 'sand' : 'mud'); } }
+    if (!hasHuman('wipe') && splats.length && performance.now() - splats[0].born > 2200) wipe(); // a bot wipes after a moment
+  }
+  // a bot photographer snaps good moments now and then
+  if (S.owner?.photo && !hasHuman('photo')) { botShotT -= dt; if (botShotT <= 0 && subjectInFrame(d)) { botShotT = 9 + Math.random() * 8; takePhoto(d, true); } }
+}
+// Bee in the Car: something big and flappy on the TV until someone swipes it out
+let beeShown = null; let buzzEl = null;
+function bee() {
+  const b = S.bee; const el = $('#bee'); if (!el) return;
+  const on = b && S.phase === 'DRIVE';
+  if (on && beeShown !== b.id) { beeShown = b.id; el.className = `bee ${b.kind}`; el.innerHTML = `<span class="crit">${b.kind === 'bee' ? '🐝' : b.kind === 'pigeon' ? '🐦' : '🐐'}</span><div class="swat"><b>${b.kind === 'bee' ? 'A BEE! Left and right are swapped!' : b.kind === 'pigeon' ? 'A PIGEON!' : 'A GOAT!'}</b><small>Everyone but the Driver: swipe it out on your phone!</small><div class="bar"><i></i></div></div>`; AV.fx(b.kind === 'pigeon' ? 'ntd-squawk' : b.kind === 'goat' ? 'sg-bleat' : 'sg-buzz'); }
+  if (on) { el.hidden = false; el.classList.toggle('gone', !!b.cleared); const i = el.querySelector('.bar i'); if (i) i.style.width = `${Math.round((b.got / b.need) * 100)}%`; }
+  else { el.hidden = true; beeShown = null; }
+  // the buzz while the bee is loose
+  if (!buzzEl && !NORENDER) { buzzEl = new Audio('/assets/sfx/sg-buzz.mp3'); buzzEl.loop = true; buzzEl.volume = 0.35; }
+  if (buzzEl) { const want = on && b.kind === 'bee' && !b.cleared && (AV.sfxEnabled?.() ?? true); if (want && buzzEl.paused) buzzEl.play().catch(() => {}); if (!want && !buzzEl.paused) buzzEl.pause(); }
+}
 
 // ---------------------------------------------------------------- the driving HUD
 let lastHud = '';
@@ -321,13 +427,18 @@ function hud() {
     if (k === 'jump') prompt = d.air ? 'LEAN TO LEVEL IT!' : d.s > cur.st.special.ramp.s - 60 && d.s < cur.st.special.ramp.s ? (d.v < 22 ? 'MORE SPEED!' : 'HOLD ON!') : '';
     if (k === 'night') { const ahead = cur.st.dyn.find((o) => o.kind === 'animal' && (o.state === 'wander' || o.state === 'freeze') && o.s - d.s > 0 && o.s - d.s < 45 && Math.abs(o.lat) < 7); if (ahead) prompt = ahead.state === 'freeze' ? 'BRAKE! IT FROZE!' : `HONK! ${ahead.type === 'goat' ? 'GOAT' : 'CAMEL'} AHEAD!`; }
     if (d.off && Math.abs(d.v) > 6) prompt = 'GET BACK ON THE ROAD!';
+    if (S.bee && !S.bee.cleared) prompt = S.bee.kind === 'bee' ? 'BEE! LEFT AND RIGHT ARE SWAPPED!' : S.bee.kind === 'pigeon' ? 'PIGEON IN THE CAR! SWIPE IT OUT!' : 'GOAT! SWIPE IT OUT!';
     if (k === 'chase') { if (d.pullT > 0) prompt = 'PULLED OVER! WAIT...'; else if (d.boxT > 0.3) prompt = `POLICE ALONGSIDE! GET CLEAR! ${'▮'.repeat(Math.ceil(d.boxT * 2.4))}`; }
     const nitro = [0, 1, 2].map((i) => `<i class="n ${i < d.nitro ? '' : 'used'}"></i>`).join('');
     // both steering levers, so the room can see who is over-steering
-    const sl = Math.round((d.ctl?.left || 0) * 100); const sr = Math.round((d.ctl?.right || 0) * 100);
-    const steer = `<div class="steerbar"><i class="l" style="width:${sl / 2}%"></i><i class="r" style="width:${sr / 2}%"></i><span>${sl ? `◀ ${sl}%` : ''}</span><span>${sr ? `${sr}% ▶` : ''}</span></div>`;
+    const steer = `<div class="steerbar"><b class="${d.hDir > 0 ? 'on' : ''}">◀</b><span>${d.hDir ? 'TURNING' : 'STRAIGHT'}</span><b class="${d.hDir < 0 ? 'on' : ''}">▶</b></div>`;
     extra = `<div class="gauge">${steer}<div class="spd">${Math.round(Math.abs(d.v) * 4)}<small> km/h</small></div><div class="row"><span class="gear ${d.gear === 'R' ? 'r' : ''}">${d.gear}</span>${nitro}</div></div>`;
   }
+  curPrompt = ph === 'DRIVE' ? prompt : '';
+  // with a Navigator in the car, the warnings are on their phone, not the TV (except the big ones)
+  if (ph === 'DRIVE' && hasHuman('nav') && prompt && !/PULLED|BEE|PIGEON|GOAT|SLIDING/.test(prompt)) prompt = '';
+  if (d && ph === 'DRIVE' && hasHuman('photo')) extra += '<div class="vf"><i></i><i></i><i></i><i></i><span>Photo frame</span></div>';
+  if (d && ph === 'DRIVE' && hasHuman('hug')) extra += `<div class="hugm ${d.hugOk ? '' : 'bad'}"><small>Cake Hugger</small><div><i style="left:${clamp(50 + d.err * 40, 3, 97)}%"></i></div></div>`;
   let prog = cur.drive ? cur.drive.progress : ent ? ent.progress : 0;
   if (ent && ph === 'ENTRANCE') {
     const tilt = ent.S.roll;

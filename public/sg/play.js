@@ -30,7 +30,7 @@
   if (params.has('auto') && $('#jcode').value && $('#jname').value) setTimeout(() => $('#jform').requestSubmit(), 300);
   socket.on('kicked', () => { joined = null; $('#join').hidden = false; $('#app').hidden = true; $('#jerr').textContent = 'You were removed from the room.'; });
   socket.on('state', (s) => { W.syncClock(s.now); P = S; S = s; window.__S = s; if (P && P.phase !== s.phase) { releaseAll(); window.scrollTo(0, 0); if (['DRIVE', 'PIT', 'ENTRANCE', 'MAP'].includes(s.phase)) buzz([60, 40, 60]); } render(); });
-  socket.on('sg:pos', (p) => { pos = p; if (p.r != null) tilt = p.r; drawMap(); trayMeter(); });
+  socket.on('sg:pos', (p) => { pos = p; if (TEST) window.__pos = p; if (p.r != null) tilt = p.r; drawMap(); trayMeter(); jobMeters(); });
   const send = (type, data = {}, cb) => socket.emit('act', { type, ...data }, (r) => { if (r?.error) toast(r.error); cb?.(r || {}); });
   const control = (k, v) => socket.emit('act', { type: 'in', k, v });
   function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 2600); }
@@ -40,9 +40,9 @@
   main.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault();
     try { b.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
-    const k = b.dataset.k; const v = Number(b.dataset.v || 1); held.set(e.pointerId, { b, k }); b.classList.add('down'); control(k, v); buzz(18);
+    const k = b.dataset.k; const v = Number(b.dataset.v || 1); held.set(e.pointerId, { b, k }); b.classList.add('down'); control(k, v); buzz(18); if (k === 'hug') hugBtn = v;
   });
-  const up = (e) => { const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); h.b.classList.remove('down'); if (![...held.values()].some((x) => x.k === h.k)) control(h.k, 0); };
+  const up = (e) => { const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); h.b.classList.remove('down'); if (![...held.values()].some((x) => x.k === h.k)) { control(h.k, 0); if (h.k === 'hug') hugBtn = 0; } };
   main.addEventListener('pointerup', up); main.addEventListener('pointercancel', up); main.addEventListener('lostpointercapture', up);
   function releaseAll() { for (const [, h] of held) { h.b.classList.remove('down'); control(h.k, 0); } held.clear(); if (typeof letGo === 'function') letGo(); }
   main.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -51,11 +51,18 @@
   const me = () => S.me;
   const tv = (title, sub = '', ico = '📺') => `<div class="tv"><div class="ico">${ico}</div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
   const HELP = {
-    left: 'A lever from 0 to full left. Slide it to turn the wheels left. It stays where you leave it, so slide it back to 0 to stop turning.', right: 'A lever from 0 to full right. Slide it to turn the wheels right. It stays where you leave it, so slide it back to 0 to stop turning.', gas: 'Hold to go. Let go to coast.', brake: 'Hold to slow down and stop.',
-    gear: 'Tap to switch between Drive and Reverse.', nitro: 'Three boosts per stage. Use them on straights.', horn: 'Honk and slow cars ahead pull over.',
-    steer: 'One lever, full left to full right. The further you slide, the harder it turns. It stays where you leave it, so slide it back to the middle to go straight.',
+    steer: 'Two big buttons. Tap to nudge the car, hold to turn. Let go and the wheels straighten. The car drives forward by itself (cruise control).',
+    brake: 'Hold to slow down and stop. The car drives forward by itself, so braking is your main job.',
+    gear: 'Tap to switch between Drive and Reverse.', nitro: 'Three boosts per stage. Use them on straights.', horn: 'Honk and slow cars ahead pull over. Animals run away.',
+    hug: 'You hold the cake in the back seat. Turns make it slide. Tilt your phone the other way to keep it in the middle. Good hugging softens every crash.',
+    wipe: 'Mud, bird droppings and bugs land on the windscreen on the TV. Rub your phone screen back and forth to clean it.',
+    nav: 'Your phone shows the road ahead and every danger before the TV does. Shout it out: bends, camels, roadblocks.',
+    ring: 'The wedding rings are in a little box. Bumps knock them out. Drag them back before they slide out of a window.',
+    photo: 'Dolly wants photos for the wedding album. Snap when something fun is in the frame on the TV. Six shots a stage. Good shots give the cake a bonus.',
+    look: 'You have a gadget for each road, three uses a stage. Your phone tells you what it does.',
+    gas: 'Hold to go. Let go to coast.',
   };
-  const NAME = { left: 'Left', right: 'Right', steer: 'Steering', gas: 'Gas', brake: 'Brake', gear: 'Gearbox', nitro: 'Nitro', horn: 'Horn' };
+  const NAME = { steer: 'Steering', gas: 'Gas', brake: 'Brake', gear: 'Gearbox', nitro: 'Nitro', horn: 'Horn', hug: 'Hug the cake', wipe: 'Wipers', nav: 'Navigator', ring: 'The rings', photo: 'The camera', look: 'Your gadget' };
   const R = {
     LOBBY() {
       const m = me(); const n = S.players.length; const bots = S.players.filter((p) => p.bot).length;
@@ -73,7 +80,8 @@
       const m = me(); const k = S.stage?.key;
       if (k === 'entrance') return [`jobs-ent|${tiltReady()}`, `<div class="myjob"><small>The Grand Entrance</small><h1>Hold the tray</h1><p>Everyone holds the tray with their phone. Hold it flat. When the cake on the TV leans one way, tilt your phone the other way to keep it level.</p>${tiltAsk()}</div>`];
       const all = m.atoms || []; const atoms = all.includes('left') && all.includes('right') ? ['steer', ...all.filter((a) => a !== 'left' && a !== 'right')] : all;
-      return [`jobs|${S.stage?.tok}`, `<div class="myjob"><small>${esc(S.stage?.title || '')}</small><h1>${esc(m.role || 'Passenger')}</h1>${atoms.map((a) => `<p><b>${NAME[a]}:</b> ${HELP[a]}</p>`).join('')}${k === 'jump' ? '<p><b>Everyone:</b> in the air, lean to keep the car level.</p>' : ''}<p class="hint">Starts when the TV says GO.</p></div>`];
+      const gd = all.includes('look') && GADGET[k] ? `<p><b>This stage:</b> ${GADGET[k][0]} ${GADGET[k][1].toLowerCase()}. ${GADGET[k][2]}</p>` : all.includes('look') ? '<p><b>This stage:</b> a parking sensor. Your phone shows how far the car is from the spot. Shout it out.</p>' : '';
+      return [`jobs|${S.stage?.tok}|${all.includes('hug') ? tiltReady() : ''}`, `<div class="myjob"><small>${esc(S.stage?.title || '')}</small><h1>${esc(m.role || 'Passenger')}</h1>${atoms.map((a) => `<p><b>${NAME[a]}:</b> ${HELP[a]}</p>`).join('')}${gd}${k === 'jump' && !all.includes('left') ? '<p><b>Everyone:</b> in the air, lean to keep the car level.</p>' : ''}${all.includes('hug') ? tiltAsk() : ''}<p class="hint">Starts when the TV says GO.</p></div>`];
     },
     DRIVE() { return driveScreen(); },
     PIT() { return pitScreen(); },
@@ -82,84 +90,141 @@
     END() {
       const m = me(); const x = S.x;
       const vip = m.vip ? '<button class="btn primary big" data-a="again">Play again</button><button class="btn big" data-a="menu">Back to the game menu</button>' : '<p class="hint">The first player can start another game.</p>';
-      return ['end', `${tv(x.ending === 'perfect' ? 'The cake has arrived!' : x.ending === 'damaged' ? 'It is technically a cake' : 'The wedding is ruined', `The cake made it at ${x.cake}%.`, x.ending === 'ruined' ? '💔' : '🎂')}${vip}`];
+      return ['end', `${tv(x.ending === 'perfect' ? 'The cake has arrived!' : x.ending === 'damaged' ? 'It is technically a cake' : 'It is a cupcake now', `The cake made it at ${x.cake}%.`, x.ending === 'ruined' ? '💔' : '🎂')}${vip}`];
     },
   };
 
-  // the driving controls: laid out for whatever this phone's job is.
-  // One job: one big control, upright. Two or more: the phone goes sideways, steering on the left, everything else on the right.
-  let upright = localStorage.getItem('sg:upright') === '1';
-  // the steering lever. It stays where you leave it.
-  // both: one lever, full left to full right. left / right: a lever from 0 to full, in that direction.
-  function slider(mode) {
-    const ends = mode === 'both' ? '<span class="end l">◀ LEFT</span><span class="end r">RIGHT ▶</span>' : mode === 'left' ? '<span class="end l">◀ FULL LEFT</span><span class="end r">0</span>' : '<span class="end l">0</span><span class="end r">FULL RIGHT ▶</span>';
-    const reset = mode === 'both' ? 'Straighten' : 'Back to 0';
-    return `<div class="lever s-${mode}" data-steer="${mode}"><div class="lv-top"><b class="lv-amt" id="lvAmt">STRAIGHT</b><button class="lv-reset" data-lv="reset" type="button">${reset}</button></div><div class="lv-track">${ends}<i class="lv-fill"></i><i class="lv-zero"></i><i class="lv-knob"></i></div><small>Slide to turn. It stays where you leave it.</small></div>`;
-  }
+  // ---------------------------------------------------------------- driving: one screen per job, always upright
+  const GADGET = { rush: ['🙋', 'WAVE THEM OVER', 'Cars ahead pull over for you.'], night: ['🥕', 'THROW A SNACK', 'Camels and goats ahead go for the snack, off the road.'], chase: ['🎉', 'CONFETTI CANNON', 'Blinds the police behind you for a few seconds.'], jump: ['🛏️', 'PILLOW UNDER THE CAKE', 'Softens the landing. Use it in the air.'], dunes: ['🛏️', 'PILLOW UNDER THE CAKE', 'Softens the bumps for a few seconds.'] };
   function driveScreen() {
-    const m = me(); const k = S.stage?.key; const atoms = m.atoms || [];
-    const has = (a) => atoms.includes(a);
-    const steer = has('left') && has('right') ? 'both' : has('left') ? 'left' : has('right') ? 'right' : null;
-    const lean = k === 'jump' ? '<div class="lean"><button class="pad lean-l" data-k="lean" data-v="-1">◀ Lean</button><button class="pad lean-r" data-k="lean" data-v="1">Lean ▶</button></div>' : '';
-    const pedals = has('gas') || has('brake') ? `<div class="pedals">${has('brake') ? '<button class="pad brake" data-k="brake">BRAKE</button>' : ''}${has('gas') ? '<button class="pad gas" data-k="gas">GAS</button>' : ''}</div>` : '';
+    const m = me(); const k = S.stage?.key; const atoms = m.atoms || []; const has = (a) => atoms.includes(a);
+    const bits = [];
+    if (has('left') || has('right')) bits.push(`<div class="wheelbtns"><button class="pad steerbtn l" data-k="left"><b>◀</b><small>LEFT</small></button><button class="pad steerbtn r" data-k="right"><b>▶</b><small>RIGHT</small></button></div><p class="tip">Tap to nudge. Hold to turn. Let go to go straight.</p>`);
+    if (has('hug')) bits.push(`<div class="hugbox"><div class="plate" id="plate"><span class="hcake" id="hcake">🎂</span></div><p class="dip" id="hugtxt">Hold your phone flat. Tilt against the slide.</p><div id="hugask" hidden><button class="btn primary big" data-a="tilton">Turn on tilt</button><p class="hint">Your phone asks once. Tap Allow.</p></div><div class="tiltbtns" id="hugbtns" hidden><button class="pad lean-l" data-k="hug" data-v="-1">◀ TILT</button><button class="pad lean-r" data-k="hug" data-v="1">TILT ▶</button></div></div>`);
+    if (has('wipe')) bits.push('<div class="wglass" id="wglass"><div class="wdirt" id="wdirt"></div><p>Rub the windscreen!<small>Back and forth, fast, when the TV gets dirty.</small></p></div>');
+    if (has('nav')) bits.push('<div class="navbox"><canvas id="map"></canvas><div class="turn" id="turn"></div><div class="haz" id="haz"></div></div><p class="tip">Only you can see what is coming. Shout it out!</p>');
+    if (has('ring')) bits.push('<div class="ringbox"><canvas id="rings"></canvas></div><p class="tip">Bumps knock the rings out of the box. Drag them back before they fly out of a window!</p>');
+    if (has('photo')) bits.push('<div class="camera"><div class="vfph"><i></i><i></i><i></i><i></i><span>Watch the frame on the TV</span></div><button class="pad shutter" data-k="photo"><b>📸</b><small>SNAP</small></button><div class="film" id="film"></div><p class="tip">Snap when something fun is in the frame on the TV: an animal, the police, a crash, a jump.</p></div>');
+    if (has('look')) {
+      const gd = GADGET[k];
+      bits.push(gd ? `<div class="gadget"><button class="pad gad" data-k="look"><b>${gd[0]}</b>${gd[1]}</button><div class="uses" id="uses"></div><p class="tip">${gd[2]}</p></div>` : `<div class="sensor"><small>${k === 'park' ? 'Parking sensor' : 'Distance to the pit box'}</small><b id="gap">--</b><p class="tip">Shout the distance to the Driver and the Pedals!</p></div>`);
+    }
+    const pedals = has('brake') ? '<button class="pad brake" data-k="brake">BRAKE</button>' : '';
     const small = ['gear', 'nitro', 'horn'].filter(has);
     const smalls = small.length ? `<div class="smalls n${small.length}">${small.map((a) => `<button class="pad ${a}" data-k="${a}">${a === 'gear' ? 'D / R' : a === 'nitro' ? 'NITRO' : 'HONK'}<small>${NAME[a]}</small></button>`).join('')}</div>` : '';
-    const groups = (steer ? 1 : 0) + (has('gas') ? 1 : 0) + (has('brake') ? 1 : 0) + small.length;
-    const land = groups >= 2 && !upright;
-    const key = `drive|${S.stage?.tok}|${atoms.join(',')}|${land}`;
-    if (!land) { const bits = [lean, steer ? slider(steer) : '', pedals, smalls].filter(Boolean); return [key, `<div class="drive n${bits.length}">${bits.join('')}</div>${groups >= 2 ? '' : ''}`]; }
-    const body = steer ? `<div class="drive land"><div class="lcol">${slider(steer)}</div><div class="rcol">${[lean, pedals, smalls].filter(Boolean).join('')}</div></div>` : `<div class="drive land flat">${[lean, pedals, smalls].filter(Boolean).join('')}</div>`;
-    return [key, `${body}<div class="rotate"><div class="ph">📱</div><h2>Turn your phone sideways</h2><p>You have ${groups} controls this stage. Steering goes on the left, the rest on the right.</p><button class="btn ghost" data-a="upright">My phone won't turn. Keep it upright.</button></div>`];
+    if (pedals || smalls) bits.push(`<div class="pedrow">${pedals}${smalls}</div>`);
+    const lean = k === 'jump' && !has('left') ? '<div class="lean"><button class="pad lean-l" data-k="lean" data-v="-1">◀ Lean</button><button class="pad lean-r" data-k="lean" data-v="1">Lean ▶</button></div>' : '';
+    if (lean) bits.unshift(lean);
+    const key = `drive|${S.stage?.tok}|${atoms.join(',')}`;
+    return [key, `<div class="drive n${bits.length}">${bits.join('')}</div>`];
   }
-  // the lever: v is -1 (full left) to 1 (full right). It is remembered, so a redraw never loses it.
-  const sl = { id: null, v: 0, mode: null, tok: null, sent: { left: -1, right: -1 }, t: 0, timer: null };
-  const lv = () => main.querySelector('.lever');
-  function sendSteer(force = false) {
-    const l = Math.max(0, -sl.v); const r = Math.max(0, sl.v);
-    const now = performance.now();
-    if (!force && now - sl.t < 45) { clearTimeout(sl.timer); sl.timer = setTimeout(() => sendSteer(true), 50); return; }
-    sl.t = now; const q = (x) => Math.round(x * 20) / 20;
-    if (sl.mode !== 'right' && (force || q(l) !== sl.sent.left)) { sl.sent.left = q(l); control('left', q(l)); }
-    if (sl.mode !== 'left' && (force || q(r) !== sl.sent.right)) { sl.sent.right = q(r); control('right', q(r)); }
+  function letGo() { /* nothing to let go of: the buttons release themselves */ }
+
+  // ---------------------------------------------------------------- the Cake Hugger: the cake slides on turns, you tilt against it
+  let hugBtn = 0;
+  // the tilt button and the fallback buttons switch on and off in place, so the screen never redraws under your fingers
+  function hugUI() { const a = $('#hugask'); const b = $('#hugbtns'); if (a) a.hidden = tiltReady(); if (b) b.hidden = !TL.fallback; }
+  function hugMeter() {
+    hugUI(); const c = $('#hcake'); if (!c || !pos) return;
+    const mine = TL.fallback ? hugBtn : TL.v; const err = (pos.bal || 0) + mine;
+    c.style.left = `${Math.max(6, Math.min(94, 50 + err * 42))}%`;
+    const pl = $('#plate'); if (pl) pl.style.transform = `rotate(${Math.round(mine * 25)}deg)`;
+    const t = $('#hugtxt'); const bad = Math.abs(err) > 0.3;
+    if (t) { t.textContent = !bad ? 'Steady. Nice hugging.' : err > 0 ? 'Sliding RIGHT! Tilt LEFT!' : 'Sliding LEFT! Tilt RIGHT!'; t.classList.toggle('on', bad); }
+    if (Math.abs(err) > 0.55 && !hugMeter.b) { hugMeter.b = true; buzz(60); } if (Math.abs(err) < 0.4) hugMeter.b = false;
   }
-  function drawLever() {
-    const el = lv(); if (!el) return; const mode = el.dataset.steer; const v = sl.v;
-    // where 0 sits on the track, and where the knob is now
-    const zero = mode === 'both' ? 50 : mode === 'left' ? 100 : 0;
-    const at = mode === 'both' ? 50 + v * 50 : mode === 'left' ? 100 + v * 100 : v * 100;
-    const knob = el.querySelector('.lv-knob'); const fill = el.querySelector('.lv-fill'); const z = el.querySelector('.lv-zero');
-    knob.style.left = `${at}%`; z.style.left = `${zero}%`;
-    fill.style.left = `${Math.min(zero, at)}%`; fill.style.width = `${Math.abs(at - zero)}%`;
-    const pct = Math.round(Math.abs(v) * 100); const amt = el.querySelector('.lv-amt');
-    amt.textContent = pct < 4 ? 'STRAIGHT' : `${v < 0 ? '◀ LEFT' : 'RIGHT ▶'} ${pct}%`;
-    el.classList.toggle('turning', pct >= 4);
+
+  // ---------------------------------------------------------------- Wipers: rub back and forth
+  const wp = { x: null, dir: 0, t: 0, dist: 0 };
+  main.addEventListener('pointermove', (e) => {
+    if (S?.phase !== 'DRIVE' || !e.target.closest('#wglass')) return;
+    if (wp.x != null) { const dx = e.clientX - wp.x; wp.dist += Math.abs(dx); const dir = Math.sign(dx); if (dir && dir !== wp.dir && wp.dist > 30) { wp.dir = dir; wp.dist = 0; const now = performance.now(); if (now - wp.t > 110) { wp.t = now; control('wipe', 1); control('wipe', 0); buzz(8); } } }
+    wp.x = e.clientX;
+  });
+  main.addEventListener('pointerup', () => { wp.x = null; });
+  function wipeMeter() { const d = $('#wdirt'); if (!d || !pos) return; const n = Math.min(7, Math.round(pos.spl || 0)); if (d.dataset.n !== String(n)) { d.dataset.n = String(n); d.innerHTML = Array.from({ length: n }, (_, i) => `<i style="left:${(i * 37) % 80 + 6}%;top:${(i * 23) % 60 + 10}%"></i>`).join(''); } }
+
+  // ---------------------------------------------------------------- the Ring Bearer: two rings, one little box, open windows
+  const RG = { rings: [], last: null, t: 0, popT: 14, drag: null, tok: null, raf: 0 };
+  function ringReset() { RG.rings = [0, 1].map((i) => ({ x: 0.45 + i * 0.1, y: 0.62, vx: 0, vy: 0, box: true, gone: 0 })); RG.last = pos?.jo ?? null; RG.popT = 10 + Math.random() * 8; RG.lost = 0; }
+  function ringPop(power = 1) { let n = 0; RG.rings.forEach((r) => { if (r.box && !r.gone && Math.random() < 0.8) { n++; r.box = false; r.x = 0.5 + (Math.random() - 0.5) * 0.1; r.y = 0.55; r.vx = (Math.random() - 0.5) * 0.7 * power; r.vy = -(0.5 + Math.random() * 0.5) * power; } }); if (n) buzz([30, 20, 30]); }
+  function ringLoop(now) {
+    const c = $('#rings'); if (!c || S?.phase !== 'DRIVE') { RG.raf = 0; return; }
+    RG.raf = requestAnimationFrame(ringLoop);
+    if (RG.tok !== S.stage?.tok) { RG.tok = S.stage?.tok; ringReset(); }
+    const dt = Math.min(0.05, (now - (RG.t || now)) / 1000); RG.t = now;
+    if (pos && RG.last != null && pos.jo > RG.last && Math.random() < 0.6) ringPop(1); if (pos) RG.last = pos.jo;
+    RG.popT -= dt; if (RG.popT <= 0) { RG.popT = 16 + Math.random() * 10; ringPop(0.7); } // potholes
+    const push = (pos?.bal || 0) * 0.75; // the turns slide them to the side
+    for (const r of RG.rings) {
+      if (r.gone) { if (RG.lost >= 2) continue; r.gone -= dt; if (r.gone <= 0) { r.gone = 0; r.box = true; r.x = 0.5; r.y = 0.62; } continue; } // Dolly sends a spare, but only two a stage
+      if (r.box || r === RG.drag) continue;
+      r.vx += push * dt; r.vx *= Math.pow(0.6, dt); r.vy *= Math.pow(0.3, dt);
+      r.x += r.vx * dt; r.y += r.vy * dt;
+      if (r.y < 0.08) { r.y = 0.08; r.vy = Math.abs(r.vy) * 0.5; } if (r.y > 0.92) { r.y = 0.92; r.vy = -Math.abs(r.vy) * 0.5; }
+      if (r.x < 0.03 || r.x > 0.97) { r.gone = 7; RG.lost++; control('ring', -1); buzz([120, 60, 120]); toast(RG.lost >= 2 ? 'Both spares gone. No more rings this stage!' : 'A ring flew out of the window! Dolly is sending a spare.'); }
+    }
+    drawRings(c);
   }
-  function syncLever() {
-    // a new stage, or a new job: the lever starts straight
-    const el = lv(); const tok = S?.stage?.tok || null;
-    if (sl.tok !== tok) { sl.tok = tok; sl.v = 0; sl.sent = { left: -1, right: -1 }; }
-    if (!el) return; sl.mode = el.dataset.steer; drawLever();
-  }
-  function steerAt(e) {
-    const el = lv(); if (!el) return; const tr = el.querySelector('.lv-track').getBoundingClientRect();
-    const f = Math.max(0, Math.min(1, (e.clientX - tr.left) / tr.width));
-    let v = sl.mode === 'both' ? f * 2 - 1 : sl.mode === 'left' ? f - 1 : f;
-    if (Math.abs(v) < 0.05) v = 0; // a little dead zone at straight
-    if (Math.round(v * 10) !== Math.round(sl.v * 10)) buzz(5);
-    sl.v = v; drawLever(); sendSteer();
+  function drawRings(c) {
+    const dpr = Math.min(2, devicePixelRatio || 1); const w = c.clientWidth; const h = c.clientHeight; if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    g.fillStyle = '#3A2F4F'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#9FD8FF'; g.fillRect(0, 0, w * 0.035, h); g.fillRect(w * 0.965, 0, w * 0.035, h); // the windows
+    g.font = '600 11px system-ui'; g.fillStyle = '#9FD8FF'; g.save(); g.translate(w * 0.06, h * 0.5); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('OPEN WINDOW', 0, 0); g.restore();
+    g.save(); g.translate(w * 0.94, h * 0.5); g.rotate(Math.PI / 2); g.textAlign = 'center'; g.fillText('OPEN WINDOW', 0, 0); g.restore();
+    const bx = w * 0.5; const by = h * 0.62; const open = RG.rings.some((r) => !r.box && !r.gone);
+    g.fillStyle = '#C2185B'; g.strokeStyle = '#FFD23F'; g.lineWidth = 3; g.beginPath(); g.roundRect(bx - 44, by - 26, 88, 52, 10); g.fill(); g.stroke();
+    if (open) { g.fillStyle = '#E91E63'; g.beginPath(); g.roundRect(bx - 44, by - 62, 88, 22, 8); g.fill(); g.stroke(); }
+    g.fillStyle = '#FFE9A8'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText(RG.lost >= 2 && RG.rings.every((r) => r.gone) ? 'NO RINGS LEFT' : open ? 'PUT THEM BACK' : 'RINGS SAFE', bx, by + 44);
+    RG.rings.forEach((r, i) => { if (r.gone) return; const x = r.box ? bx - 14 + i * 28 : r.x * w; const y = r.box ? by : r.y * h; g.strokeStyle = '#FFD23F'; g.lineWidth = r.box ? 5 : 7; g.beginPath(); g.arc(x, y, r.box ? 10 : 16, 0, Math.PI * 2); g.stroke(); g.fillStyle = '#7FE3FF'; g.beginPath(); g.arc(x, y - (r.box ? 10 : 16), r.box ? 4 : 6, 0, Math.PI * 2); g.fill(); });
   }
   main.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('[data-lv="reset"]')) { e.preventDefault(); sl.v = 0; drawLever(); sendSteer(true); buzz([10, 30, 10]); return; }
-    const tr = e.target.closest('.lv-track'); if (!tr || sl.id != null) return; e.preventDefault();
-    try { tr.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
-    sl.id = e.pointerId; sl.mode = lv().dataset.steer; lv().classList.add('down'); steerAt(e);
+    const c = e.target.closest('#rings'); if (!c) return; e.preventDefault();
+    const rc = c.getBoundingClientRect(); const x = (e.clientX - rc.left) / rc.width; const y = (e.clientY - rc.top) / rc.height;
+    let best = null; let bd = 0.12; for (const r of RG.rings) { if (r.box || r.gone) continue; const d = Math.hypot((r.x - x) * rc.width / rc.height, r.y - y); if (d < bd) { bd = d; best = r; } }
+    if (best) { RG.drag = best; RG.dragId = e.pointerId; try { c.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } buzz(10); }
   });
-  main.addEventListener('pointermove', (e) => { if (e.pointerId === sl.id) steerAt(e); });
-  const steerUp = (e) => { if (e.pointerId !== sl.id) return; letGo(); };
-  // letting go just ends the drag: the lever stays put
-  function letGo() { sl.id = null; lv()?.classList.remove('down'); }
-  main.addEventListener('pointerup', steerUp); main.addEventListener('pointercancel', steerUp); main.addEventListener('lostpointercapture', steerUp);
-  main.addEventListener('click', (e) => { if (e.target.closest('[data-a="upright"]')) { upright = true; localStorage.setItem('sg:upright', '1'); screenKey = null; render(); } });
+  main.addEventListener('pointermove', (e) => { if (!RG.drag || e.pointerId !== RG.dragId) return; const c = $('#rings'); if (!c) return; const rc = c.getBoundingClientRect(); RG.drag.x = Math.max(0.05, Math.min(0.95, (e.clientX - rc.left) / rc.width)); RG.drag.y = Math.max(0.05, Math.min(0.95, (e.clientY - rc.top) / rc.height)); RG.drag.vx = 0; RG.drag.vy = 0; });
+  const ringDrop = (e) => { if (!RG.drag || e.pointerId !== RG.dragId) return; const r = RG.drag; RG.drag = null; if (Math.abs(r.x - 0.5) < 0.2 && Math.abs(r.y - 0.62) < 0.14) { r.box = true; buzz([10, 20, 10]); } };
+  main.addEventListener('pointerup', ringDrop); main.addEventListener('pointercancel', ringDrop);
+
+  // ---------------------------------------------------------------- the little numbers that come with the TV's position updates
+  function jobMeters() {
+    if (S?.phase !== 'DRIVE' || !pos) return;
+    hugMeter(); wipeMeter();
+    const f = $('#film'); if (f && pos.film != null) f.innerHTML = `${'<i class="on"></i>'.repeat(Math.max(0, pos.film))}${'<i></i>'.repeat(Math.max(0, 6 - pos.film))}<span>${pos.film} shots left</span>`;
+    const u = $('#uses'); if (u && pos.look != null) u.textContent = pos.look > 0 ? `${pos.look} left this stage` : 'All used up';
+    const gb = $('.gad'); if (gb) gb.disabled = pos.look === 0;
+    const gp = $('#gap'); if (gp && pos.gap != null) { gp.textContent = pos.gap > 40 ? 'Far' : `${pos.gap.toFixed(1)} m`; gp.className = pos.gap < 1.5 ? 'ok' : pos.gap < 6 ? 'near' : ''; if (pos.gap < 6 && (!jobMeters.bt || performance.now() - jobMeters.bt > Math.max(120, pos.gap * 140))) { jobMeters.bt = performance.now(); buzz(15); } }
+    const hz = $('#haz'); if (hz) { const t = pos.haz || ''; if (hz.dataset.t !== t) { hz.dataset.t = t; hz.textContent = t; hz.classList.toggle('on', !!t); if (t) buzz(40); } }
+    if ($('#rings') && !RG.raf) RG.raf = requestAnimationFrame(ringLoop);
+  }
+
+  // ---------------------------------------------------------------- Bee in the Car: swipe it out (everyone but the Driver)
+  const beeEl = document.createElement('div'); beeEl.id = 'beefix'; document.body.appendChild(beeEl);
+  function beeUpdate() {
+    const html = S?.phase === 'DRIVE' && S.me ? beeLayer() : '';
+    const key = html ? `${S.bee.id}|${S.bee.cleared}|${(S.me.atoms || []).includes('left')}` : '';
+    if (beeEl.dataset.k !== key) { beeEl.dataset.k = key; beeEl.innerHTML = html; if (html && !S.bee.cleared) buzz([80, 40, 80, 40, 80]); }
+    const i = beeEl.querySelector('.bar i'); if (i && S.bee) i.style.width = `${Math.round((S.bee.got / S.bee.need) * 100)}%`;
+  }
+  function beeLayer() {
+    const b = S.bee; if (!b) return '';
+    const driver = (me().atoms || []).includes('left');
+    const crit = b.kind === 'bee' ? '🐝' : b.kind === 'pigeon' ? '🐦' : '🐐';
+    if (driver) return `<div class="beebar">${crit} ${b.kind === 'bee' ? 'A bee! Your LEFT and RIGHT are swapped until it is gone!' : 'Your friends are getting it out. Keep driving!'}</div>`;
+    return `<div class="beelayer ${b.cleared ? 'gone' : ''}" id="beelayer"><span class="crit">${crit}</span><h2>${b.cleared ? 'Got it!' : b.kind === 'bee' ? 'A BEE IN THE CAR!' : b.kind === 'pigeon' ? 'A PIGEON IN THE CAR!' : 'A GOAT IN THE CAR!'}</h2><p>${b.cleared ? 'Back to your job.' : 'Swipe it out! Fast!'}</p><div class="bar"><i style="width:${Math.round((b.got / b.need) * 100)}%"></i></div></div>`;
+  }
+  const bz = { x: null, y: null, d: 0, t: 0 };
+  beeEl.addEventListener('pointerdown', (e) => { if (e.target.closest('#beelayer')) { e.preventDefault(); bz.x = e.clientX; bz.y = e.clientY; bz.d = 0; } });
+  beeEl.addEventListener('pointermove', (e) => {
+    if (bz.x == null || !e.target.closest('#beelayer')) return;
+    bz.d += Math.hypot(e.clientX - bz.x, e.clientY - bz.y); bz.x = e.clientX; bz.y = e.clientY;
+    if (bz.d > 90 && performance.now() - bz.t > 140) { bz.d = 0; bz.t = performance.now(); send('swat'); buzz(12); const c = $('#beelayer .crit'); if (c) { c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); } }
+  });
+  beeEl.addEventListener('pointerup', () => { bz.x = null; });
   // ---------------------------------------------------------------- the finale: your phone is the tray
   const TL = { on: false, asked: false, got: false, v: 0, sent: 99, t: 0, fallback: false };
   const tiltNeedsTap = () => typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
@@ -170,12 +235,13 @@
     TL.got = true; TL.v = Math.max(-1, Math.min(1, (Number(g) || 0) / 30));
     if (Math.abs(TL.v) < 0.06) TL.v = 0;
     const now = performance.now();
-    if (S?.phase === 'ENTRANCE' && (Math.abs(TL.v - TL.sent) >= 0.05 || now - TL.t > 400) && now - TL.t > 90) { TL.t = now; TL.sent = Math.round(TL.v * 20) / 20; control('tilt', TL.sent); }
-    trayMeter();
+    const hugging = S?.phase === 'DRIVE' && (S.me?.atoms || []).includes('hug');
+    if ((S?.phase === 'ENTRANCE' || hugging) && (Math.abs(TL.v - TL.sent) >= 0.05 || now - TL.t > 400) && now - TL.t > 90) { TL.t = now; TL.sent = Math.round(TL.v * 20) / 20; control(hugging ? 'hug' : 'tilt', TL.sent); }
+    trayMeter(); hugMeter();
   }
   function startTilt() {
-    if (TL.on) return; TL.on = true; addEventListener('deviceorientation', onOrient);
-    setTimeout(() => { if (!TL.got) { TL.fallback = true; screenKey = null; render(); } }, 2500); // no sensor: use the buttons
+    if (TL.on) return; TL.on = true; addEventListener('deviceorientation', onOrient); hugUI();
+    setTimeout(() => { if (!TL.got) { TL.fallback = true; if (S?.phase === 'DRIVE') hugUI(); else { screenKey = null; render(); } } }, 2500); // no sensor: use the buttons
   }
   async function askTilt() {
     TL.asked = true;
@@ -208,7 +274,7 @@
   function drawMap() {
     const c = $('#map'); if (!c || !S?.x?.track || !pos) return;
     const dpr = Math.min(2, devicePixelRatio || 1); const w = c.clientWidth; const h = c.clientHeight; if (!w || !h) return;
-    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.fillStyle = S.stage?.key === 'night' ? '#0D1530' : S.stage?.key === 'dunes' ? '#E9C27E' : '#7FBF4D'; g.fillRect(0, 0, w, h);
     const sc = h / 110; const cx = w / 2; const cy = h * 0.7;
@@ -286,9 +352,9 @@
     mount(top, topHtml());
     const [key, html] = (R[S.phase] || (() => ['x', '']))();
     if (key !== screenKey) { screenKey = key; releaseAll(); main.innerHTML = html; main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); }
-    syncLever();
+    if (S.phase === 'DRIVE' && (me().atoms || []).includes('hug') && !tiltNeedsTap() && !TL.on && !TL.fallback) startTilt();
     if (S.phase === 'PIT') startPit();
-    drawMap();
+    drawMap(); jobMeters(); beeUpdate(); hugUI();
   }
   addEventListener('resize', drawMap);
   main.addEventListener('click', (e) => {

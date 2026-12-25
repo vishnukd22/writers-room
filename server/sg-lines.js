@@ -41,7 +41,16 @@ const SAY = {
   dropped: '[long, horrified scream]',
   endPerfect: "[sobbing happily] It's perfect. It's PERFECT! The bride is crying for the right reasons! I love you all. Never call me again.",
   endDamaged: "[hollow laugh] Well. It is, technically, a cake. The guests are being very polite. I'll invoice you for the roses.",
-  endRuined: "[eerily calm] The cake is gone. The bride is gone. I'm moving to the mountains. Don't follow me.",
-  cakeGone: '[screams] The cake! THE CAKE IS GONE!',
+  endRuined: "[eerily calm] That is not a wedding cake. That is a cupcake. Five tiers went in that car. One cupcake came out. I'm moving to the mountains. Don't follow me.",
+  slide: ['[shrieks] The cake is sliding! Hug it! HUG THE CAKE!', '[panicking] It is leaning, it is leaning, who is holding the cake?!'],
+  ring: ['[screaming] THE RING! Was that the RING? Out of the WINDOW?', '[hysterical] You lost a wedding ring! On a highway! Who is the ring bearer? Who trusted you?'],
+  bee_bee: "[shrieking] Is that a BEE? There's a bee in the car! Get it out, get it out, get it OUT!",
+  bee_pigeon: "[screams] A pigeon! How did a pigeon get in the car? Why are the windows open?!",
+  bee_goat: "[horrified] There is a goat. A goat has its head in the car. Why is the goat eating the seat?!",
+  beeGone: ['[panting] Okay. It is out. It is out. Close the windows. Close ALL the windows.', '[relieved sob] Thank you. Thank you. I hate nature.'],
+  confetti: ['[delighted gasp] Confetti in the police car! That is technically a wedding favour!', '[cackling] They cannot see! Go go go!'],
+  snack: ['[fast] Yes, feed the camel, feed the camel, anything, just get it off the road!'],
+  pillow: ['[gasps] A pillow! Under the cake! Genius! Who packs a pillow?'],
+  photo: ['[squeals] Ooh, send me that one for the album!'],
 };
 module.exports = { SAY };

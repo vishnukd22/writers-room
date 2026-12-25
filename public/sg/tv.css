@@ -169,12 +169,10 @@ h2.say { font-family: var(--sign); text-transform: uppercase; font-weight: 800; 
 body[data-phase=JOBS] #call:not(.big), body[data-phase=MAP] #call:not(.big) { top: auto; bottom: 2.2em; }
 body[data-phase=JOBS] #screen, body[data-phase=MAP] #screen { background: rgba(27, 21, 48, .45); backdrop-filter: blur(6px); }
 
-/* the steering levers, on the speedo */
-.steerbar { position: relative; height: 1.5em; border: .14em solid var(--ink); border-radius: .5em; background: #fff; overflow: hidden; display: flex; justify-content: space-between; align-items: center; padding: 0 .4em; font: 800 .8em var(--ui); }
-.steerbar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: .14em; margin-left: -.07em; background: var(--ink); }
-.steerbar i { position: absolute; top: 0; bottom: 0; }
-.steerbar i.l { right: 50%; background: #4FB6FF; } .steerbar i.r { left: 50%; background: #FFD23F; }
-.steerbar span { position: relative; z-index: 1; }
+/* the steering buttons, on the speedo */
+.steerbar { display: flex; justify-content: space-between; align-items: center; gap: .3em; font: 800 .8em var(--ui); }
+.steerbar b { font-size: 1.3em; width: 1.7em; height: 1.5em; display: grid; place-items: center; border: .14em solid var(--ink); border-radius: .4em; background: #eee; color: #999; }
+.steerbar b.on { background: var(--sun); color: var(--ink); }
 .lift .side.wide { width: auto; min-width: 26em; }
 .lift .side.wide .bust { transition: transform .15s linear; }
 
@@ -183,3 +181,60 @@ body[data-phase=JOBS] #screen, body[data-phase=MAP] #screen { background: rgba(2
 #call.big p, #call.big small { text-transform: none; -webkit-text-stroke: 0; text-shadow: none; line-height: 1.2; }
 #call.big p { color: var(--ink); }
 #call.big small { text-transform: uppercase; }
+
+/* Wipers: the windscreen gets dirty */
+#glass { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+#glass .spl { position: absolute; border-radius: 48% 52% 38% 62% / 58% 42% 58% 42%; transition: opacity .25s; filter: blur(.08vw); }
+#glass .spl.mud { background: radial-gradient(circle at 40% 40%, #8A6A4A, #5A3E26 65%, rgba(90,62,38,.85) 80%, transparent 82%); }
+#glass .spl.bird { background: radial-gradient(circle at 45% 45%, #fff 0 30%, #EDEBE4 45%, rgba(220,218,210,.9) 62%, transparent 66%); }
+#glass .spl.bug { background: radial-gradient(circle, #2B2B1A 0 9%, rgba(160,200,60,.75) 10% 30%, transparent 34%), radial-gradient(circle at 70% 30%, rgba(160,200,60,.6) 0 14%, transparent 16%); }
+#glass .spl.sand { background: radial-gradient(circle, rgba(232,198,144,.95) 0 40%, rgba(232,198,144,.6) 60%, transparent 72%); filter: blur(.4vw); }
+#glass .spl.oil { background: radial-gradient(circle at 40% 40%, #3A3530, #111 60%, transparent 70%); }
+#wiper { position: absolute; left: 50%; bottom: -6vh; width: .9vw; height: 95vh; background: #111; border-radius: .5vw; transform-origin: 50% 100%; transform: rotate(-88deg); opacity: 0; }
+#wiper.go { animation: wipe .5s ease-in-out; }
+@keyframes wipe { 0% { opacity: 1; transform: rotate(-88deg); } 50% { opacity: 1; transform: rotate(88deg); } 100% { opacity: 0; transform: rotate(-88deg); } }
+/* Photographer: the frame, the flash and the snap */
+.vf { position: absolute; left: 29%; top: 22.5%; width: 42%; height: 40%; }
+.vf i { position: absolute; width: 2.2em; height: 2.2em; border: .3em solid rgba(255,255,255,.85); filter: drop-shadow(0 0 .2em rgba(0,0,0,.6)); }
+.vf i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; } .vf i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.vf i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; } .vf i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.vf span { position: absolute; left: 50%; top: -1.7em; transform: translateX(-50%); font: 800 .95em var(--ui); color: #fff; text-shadow: 0 0 .3em #000; white-space: nowrap; }
+#flash { position: fixed; inset: 0; z-index: 8; background: #fff; opacity: 0; pointer-events: none; }
+#flash.on { animation: flashy .45s ease-out; }
+@keyframes flashy { 0% { opacity: .9; } 100% { opacity: 0; } }
+#polaroid { position: fixed; right: 3em; top: 9em; z-index: 9; width: 16em; padding: .6em .6em 2.6em; background: #fff; border: .2em solid var(--ink); box-shadow: .4em .4em 0 var(--ink); transform: translateX(160%) rotate(6deg); pointer-events: none; }
+#polaroid img { width: 100%; display: block; aspect-ratio: 16 / 9; object-fit: cover; }
+#polaroid b { position: absolute; left: .6em; right: .6em; bottom: .6em; font: 800 1.05em var(--ui); color: var(--ink); text-align: center; }
+#polaroid.on { animation: polar 3.4s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes polar { 0% { transform: translateX(160%) rotate(14deg); } 14%, 80% { transform: translateX(0) rotate(5deg); } 100% { transform: translateX(160%) rotate(12deg); } }
+.end .album { padding: .6em .6em .9em; display: grid; gap: .3em; justify-items: center; width: 22em; transform: rotate(-2deg); }
+.end .album img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: .14em solid var(--ink); }
+.end .album b { font-size: 1em; }
+/* Cake Hugger: is the cake in the middle? */
+.hugm { position: absolute; right: 2.2em; bottom: 12.5em; width: 11em; padding: .35em .6em; background: var(--cream); border: .22em solid var(--ink); border-radius: .8em; box-shadow: .3em .3em 0 var(--ink); text-align: center; }
+.hugm small { font-weight: 800; font-size: .85em; }
+.hugm div { position: relative; height: 1em; margin-top: .2em; border-radius: .5em; border: .14em solid var(--ink); background: linear-gradient(90deg, #FF6B5A 0 18%, #FFD23F 18% 35%, #3ED6A0 35% 65%, #FFD23F 65% 82%, #FF6B5A 82%); }
+.hugm i { position: absolute; top: 50%; width: 1.3em; height: 1.3em; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: .16em solid var(--ink); transition: left .1s linear; }
+.hugm.bad { animation: pulse .35s infinite alternate; }
+/* Bee in the Car */
+#bee { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
+#bee .crit { position: absolute; line-height: 1; filter: drop-shadow(.3em .5em .4em rgba(0,0,0,.5)); }
+#bee.bee .crit { font-size: 9em; left: 40%; top: 30%; animation: beefly 2.2s ease-in-out infinite; }
+#bee.pigeon .crit { font-size: 34em; left: 18%; top: 4%; animation: flap .22s infinite alternate; }
+#bee.goat .crit { font-size: 30em; right: -4%; top: 12%; transform: scaleX(-1); animation: chew .5s infinite alternate; }
+#bee .swat { position: absolute; left: 50%; bottom: 14em; transform: translateX(-50%); background: var(--sun); border: .25em solid var(--ink); border-radius: 1em; box-shadow: .35em .35em 0 var(--ink); padding: .6em 1.4em; text-align: center; min-width: 30em; }
+#bee .swat b { display: block; font-family: var(--sign); text-transform: uppercase; font-weight: 800; font-size: 2em; }
+#bee .swat small { font-weight: 800; font-size: 1.1em; }
+#bee .bar { height: 1em; margin-top: .4em; border: .16em solid var(--ink); border-radius: .5em; background: #fff; overflow: hidden; } #bee .bar i { display: block; height: 100%; width: 0; background: var(--mint); transition: width .2s; }
+#bee.gone .crit { animation: flyaway 1.2s ease-in forwards; } #bee.gone .swat { background: var(--mint); }
+@keyframes beefly { 0% { transform: translate(0, 0) rotate(-10deg); } 25% { transform: translate(12vw, -8vh) rotate(12deg); } 50% { transform: translate(-6vw, 10vh) rotate(-6deg); } 75% { transform: translate(-14vw, -4vh) rotate(10deg); } 100% { transform: translate(0, 0) rotate(-10deg); } }
+@keyframes flap { from { transform: rotate(-6deg) scale(1, .92); } to { transform: rotate(6deg) scale(1, 1.05); } }
+@keyframes chew { from { transform: scaleX(-1) rotate(-3deg); } to { transform: scaleX(-1) rotate(4deg) translateY(.2em); } }
+@keyframes flyaway { to { transform: translate(70vw, -80vh) rotate(60deg) scale(.3); opacity: 0; } }
+#hud { z-index: 3; }
+/* up to eight jobs: the bar wraps onto two rows between the code badge and the speedo */
+#hud .jobsbar { left: 14em; right: 15em; transform: none; justify-content: center; flex-wrap: wrap; gap: .45em; }
+#hud .jobsbar .job { padding: .2em .65em .2em .2em; }
+#hud .jobsbar .job .bust { width: 2.5em; height: 2.5em; }
+#hud .jobsbar .job b { font-size: 1em; white-space: nowrap; }
+#hud .jobsbar .job small { font-size: .8em; }
