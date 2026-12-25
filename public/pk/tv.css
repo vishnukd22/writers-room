@@ -84,3 +84,10 @@ h1, h2, h3, .big { font-family: Piedra, Impact, sans-serif; font-weight: 400; ma
 :focus-visible { outline: 5px solid #fff; outline-offset: 4px; }
 
 #cards .f.b.sail { background: url(/assets/pk-art/cardfront.webp) center / 100% 100% no-repeat; border: 0; border-radius: 0; box-shadow: none; padding: 40px 34px; }
+
+/* the hot seat's whole screen, big enough to shout at */
+.tvo { width: 100%; display: grid; gap: 18px; grid-template-columns: 1fr 1fr; } .tvo div { min-height: 118px; display: grid; place-content: center; text-align: center; padding: 10px 18px; font-size: 48px; line-height: 1.04; border: 6px solid var(--ink); border-radius: 18px 26px 16px 24px; background: #fff; text-wrap: balance; }
+.tvo.two div { min-height: 230px; font-size: 56px; } .tvo b { display: block; font-weight: 400; font-size: 50px; margin-top: 10px; } .tvo .ok { background: #6BE0A0; } .tvo .no { background: #FF7A66; } .tvo .dim { opacity: .5; }
+.ord { display: grid; grid-template-columns: 1.15fr 1fr; gap: 26px; width: 100%; align-items: center; } .ord .slots { gap: 10px; } .ord .slots div { height: auto; min-height: 88px; padding: 4px 16px; font-size: 34px; line-height: 1; justify-content: flex-start; gap: 16px; } .ord .slots b { font: 400 48px/1 Piedra; width: 34px; } .ord .slots em { font-style: normal; font-size: 32px; color: #6A3B86; } .ord .slots small { display: block; font-size: 30px; margin-top: 3px; }
+.ord .left { display: grid; gap: 10px; } .ord .left div { min-height: 88px; display: grid; place-content: center; text-align: center; padding: 4px 14px; font-size: 34px; line-height: 1; border: 6px solid var(--ink); border-radius: 18px 26px 16px 24px; background: #FFD79A; }
+.tsum { font: 400 170px/1 Piedra; } .tiles.jum i.gone { opacity: .22; } .grid.pics i { display: grid; place-items: center; overflow: hidden; } .grid.pics img { width: 88%; height: 88%; object-fit: contain; }

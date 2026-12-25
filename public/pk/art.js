@@ -25,7 +25,7 @@
       if (r.up) { const j = r._j || 0, d = (o.open || 0) * 34 * Math.abs(j); if (j >= 0) { if (d > .5) part('smear'); part('jaw', 0, d); part('up'); part('hand'); } else { const e = (o.open - .35) * 40; part('up'); if (e > .5) part('smear'); part('jaw', 0, e); } }
       if (r.mouth) { const q = r.mouth, my = r._my != null; const cx = q[0] + q[2] / 2, cy = my ? q[1] + 6 : q[1] + q[3] * (o.mFlip ? .5 : .3); about(cx, cy, 0, o.mx ?? 1, (o.my ?? 1) * (o.mFlip ? -1 : 1), () => part('mouth')); }
       if (r.grass) about(102, -208, o.chew || 0, 1, 1, () => part('grass'));
-      if (o.say && r._m) { const m = RIG.chunk.wave.mouth, w = 52 * (o.sayW || 1), h = 12 + 34 * o.say; c.drawImage(im, m[4], m[5], m[6], m[7], r._m[0] - w / 2, r._m[1] - 6, w, h); }
+      if (o.say && r._m && !r.mouth) { part('nom'); const m = RIG.chunk.wave.mouth, w = 50 * (o.sayW || 1), h = 13 + 23 * o.say; c.drawImage(im, m[4], m[5], m[6], m[7], r._m[0] - w / 2, r._m[1] - 6, w, h); }
       for (const j of [0, 1]) {
         const L = r[`lid${j}`]; if (!L) continue; const cx = L[0] + L[2] / 2, cy = L[1] + L[3] / 2, e = o.eye || 1, P = r[`pup${j}`];
         about(cx, cy, 0, e, e, () => {

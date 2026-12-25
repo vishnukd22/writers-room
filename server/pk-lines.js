@@ -26,9 +26,9 @@ const SAY = {
   card: ['[sneaky] Pick a card. They are all bad.', '[impatient] Three cards! Choose your doom!', '[smug] Left, middle or right? It does not matter.', '[gleeful] Go on. Flip one. I dare you.', '[bored] Pick a card. Any card. Hurry up.'],
   ch: {
     trivia: '[pompous] Trivia! Five questions! Four right, or you all get wet!', higher: '[sneaky] Higher or lower! Six rounds! I want five right!', order: '[bossy] Five things! Put them in order! You get two tries, because Chunk begged me!',
-    maths: "[gleeful] Three sums! No fingers! I'm watching your fingers!", memory: '[mysterious] Watch the pattern. Then copy it. [shouting] ALL of it!', scramble: '[smug] I dropped a word. It broke. Fix it!',
+    maths: "[gleeful] Five sums! No fingers! I'm watching your fingers!", memory: '[mysterious] Watch the pattern. Then copy it. [shouting] ALL of it!', scramble: '[smug] I dropped a word. It broke. Fix it!',
     odd: '[suspicious] One of these pictures is wrong. Find it! Five times!', steady: '[whispering] Steady hands now. Roll the cannonball to the exit. [shouting] DO NOT SNEEZE!', watch: '[sneaky] Stop my clock at seven seconds. Exactly seven! [whispering] Oh, and it disappears.',
-    map: '[pompous] Three countries! Find them on my map! Everyone, shout!', count: '[excited] Parrots! Count them! You get three seconds!', draw: '[artistic, dreamy] Draw me a word! [shouting] And you lot, shout what it is!',
+    map: '[pompous] Three countries! Find them on my map! Everyone, shout!', count: '[excited] Parrots! Count them! You get six seconds!', draw: '[artistic, dreamy] Draw me a word! [shouting] And you lot, shout what it is!',
   },
   ten: ["[singing, smug] Tick tock, tick tock, somebody's getting wet!", '[gleeful] Ten seconds! Ten tiny seconds!', '[whispering, fast] Hurry, hurry, hurry, hurry!', "[smug] Is that sweat? Or is that the sea? [cackling] It's sweat!", '[excited] Ooh, the clock is nearly dead! Like you!', '[fake concerned] Oh dear. Oh dear, oh dear, oh dear.'],
   win: [

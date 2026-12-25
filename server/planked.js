@@ -66,7 +66,7 @@ class Planked {
   wake(reason) { if (this.waiter) this.waiter.resolve(reason); }
   skip(byId) { if (byId && byId !== this.vip()?.id) return; if (['LOBBY', 'END', 'PLAY', 'CARD', 'VOTE'].includes(this.phase)) return; this.cue = null; this.wake('skip'); }
   pause(g, s) { return this.wait(ms(s)).then(() => this.guard(g)); }
-  shiftClock(dt) { if (this.d.go) this.d.go += dt; if (this.d.curseUntil) this.d.curseUntil += dt; const s = this.chState; if (s) for (const k of ['open', 'off']) if (s[k]) s[k] += dt; if (s && this.chKey === 'watch' && s.go) s.go += dt; }
+  shiftClock(dt) { if (this.d.go) this.d.go += dt; if (this.d.curseUntil) this.d.curseUntil += dt; const s = this.chState; if (s) for (const k of ['open', 'off', 'at']) if (s[k]) s[k] += dt; if (s && this.chKey === 'watch' && s.go) s.go += dt; }
 
   // ------------------------------------------------------------ the pirates' voices
   vid(who) { return who === 'chunk' ? voice.PK_CHUNK() : voice.PK_CRUMB(); }
@@ -310,7 +310,7 @@ class Planked {
       players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, sat: this.sat[p.id] || 0 })),
       steps: this.steps, maxSteps: STEPS, barrels: this.barrels, seat: this.seat, seats: this.seats, curse: this.curse, fx: this.fx, ending: this.ending, failer: this.failer,
       stand: this.stand ? { i: this.stand.i, n: 3, who: this.stand.who, res: this.stand.res } : null, late: !!this.lateMode && ph === 'PLAY', smash: this.smashed.length ? this.smashed[this.smashed.length - 1] : null,
-      ch: C ? { key: this.chKey, title: C.title, short: C.short, hide: C.hide, shout: !!C.shout, secs: C.secs, noBarrel: !!C.noBarrel, live: !!this.live, pub: playing ? C.pub(s, ph === 'VERDICT') : null } : null,
+      ch: C ? { key: this.chKey, title: C.title, short: C.short, shout: !!C.shout, secs: C.secs, noBarrel: !!C.noBarrel, live: !!this.live, pub: playing ? C.pub(s, ph === 'VERDICT') : null } : null,
     };
     if (ph === 'LOBBY') { v.min = MIN; v.crew = CREW.map(([k, n]) => ({ k, n, by: this.players.find((p) => p.who === k)?.id || null })); }
     if (ph === 'VOTE') v.votes = d.step === 'result' || !me ? Object.entries(this.votes).map(([a, b]) => [a, b]) : [];
