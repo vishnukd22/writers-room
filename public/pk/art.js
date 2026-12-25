@@ -4,8 +4,9 @@
   'use strict';
   const { K, R, clamp } = G.Ink; const DIR = '/assets/pk-art/', IM = {}; let RIG = null;
   const WHO = ['granny', 'nigel', 'duncan', 'goat', 'chef', 'dolores', 'boom', 'tim'];
+  const PROPS = ['plank', 'mine', 'mineopen', 'rope', 'saw', 'hull', 'rflag', 'rpole', 'fin0', 'fin1', 'fin2', 'splash0', 'splash1', 'splash2', 'splash3', 'clock', 'clockred', 'cardfront'], BOTH = ['rum', 'smash', 'hook', 'cardback', ...['trivia', 'higher', 'order', 'maths', 'memory', 'scramble', 'odd', 'steady', 'watch', 'map', 'count', 'draw'].map((k) => `ic-${k}`)];
   const img = (n) => new Promise((r) => { const i = new Image(); i.onload = () => { IM[n] = i; r(); }; i.onerror = () => r(); i.src = `${DIR}${n}.webp`; });
-  const Art = G.Art = { on: false, IM, async load(tv) { const [rig] = await Promise.all([fetch(`${DIR}rig.json`).then((r) => r.json()), ...WHO.map(img), img('drop'), ...(tv ? ['crumb', 'chunk', 'ship', 'flag', 'sky', 'clouds', 'wave'].map(img) : [])]); RIG = rig; Art.on = true; tint(); if (tv) world(); } };
+  const Art = G.Art = { on: false, IM, async load(tv) { const [rig] = await Promise.all([fetch(`${DIR}rig.json`).then((r) => r.json()), ...WHO.map(img), ...BOTH.map(img), img('drop'), ...(tv ? [...PROPS, 'crumb', 'chunk', 'ship', 'flag', 'sky', 'clouds', 'wave'].map(img) : [])]); RIG = rig; Art.on = true; tint(); if (tv) world(); } };
   // a dark copy of each eyelid: the line along the bottom of a half-shut eye
   const LINE = {}; function tint() { for (const n in RIG) { if (!IM[n]) continue; for (const p in RIG[n]) for (const k of ['lid0', 'lid1']) { const q = RIG[n][p][k]; if (!q) continue; const c = document.createElement('canvas'); c.width = q[6]; c.height = q[7]; const x = c.getContext('2d'); x.drawImage(IM[n], q[4], q[5], q[6], q[7], 0, 0, q[6], q[7]); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#0B0608'; x.fillRect(0, 0, q[6], q[7]); LINE[`${n}${p}${k}`] = c; } } }
 
@@ -81,5 +82,27 @@
     W.sky = (_w, u, t) => { const c = K.c, z = 1 + (u.z - 1) * .4; c.fillStyle = '#7A3A8C'; c.fillRect(0, 0, 1920, 1080); c.save(); c.translate(960, 540); c.scale(z, z); c.translate(-(u.x - 600) * .1, -(u.y - 480) * .4); c.drawImage(IM.sky, -1200, -752, 2400, 1351); c.drawImage(IM.clouds, -1200 + Math.sin(t * .09) * 70, -752 + Math.sin(t * .7) * 5, 2400, 517); c.restore(); };
     W.waves = (y, amp, _l, _c, _f, t, sp, seed, x0, x1) => { const c = K.c, s = clamp(amp / 34, .5, 1) * .92, w = 650 * s, off = ((t * Math.abs(sp) * 1.15 + seed * 173) % w + w) % w, yy = y - 118 * s + Math.sin(t * 1.3 + seed) * amp * .3; for (let x = x0 - w + off; x < x1; x += w) c.drawImage(IM.wave, x, yy, w + 1, 619 * s); c.fillStyle = '#00706F'; c.fillRect(x0, yy + 600 * s, x1 - x0, 900); };
     Art.far = true; Art.ship = (p) => { const c = K.c; c.drawImage(IM.ship, -1697, -723, 1330 * 1.9, 1012 * 1.9); const f = IM.flag, n = 14, sw = f.width / n, dw = 210 * 1.9 / n; for (let i = 0; i < n; i++) { const v = 1 - i / n; c.drawImage(f, i * sw, 0, sw + 1, f.height, -1697 + 325 * 1.9 + i * dw, -723 + 19 + Math.sin(p * 6 + i * .55) * 15 * v, dw + 1, 142 * 1.9); } };
+    if (IM.plank) props(W);
+  }
+
+  // ---------------------------------------------------------------- the props: plank, barrel, hook, saw, rescue boat, fins, splashes and the clock
+  function props(W) {
+    // the plank bends, so it's laid down in short pieces: nails on the left, one repeating stretch of wood, a chewed end on the right
+    const PK = .46, LC = 170, RC = 132, PW = IM.plank.width, PH = IM.plank.height, MID = PW - LC - RC;
+    W.plankPiece = (s0, s1, bend, wob, o = {}) => {
+      const c = K.c, im = IM.plank, len = s1 - s0, l = Math.min(len * .4, (o.jagL ? RC : LC) * PK), r = Math.min(len * .4, RC * PK), cuts = [s0]; let s = s0; while (s < s1 - .5) { let n = Math.min(s1, s + 15); for (const b of [s0 + l, s1 - r]) if (s < b - .5 && n > b) n = b; if (s >= s0 + l - .5 && s < s1 - r - .5) { const u = (((s - 18) / PK) % MID + MID) % MID, left = (MID - u) * PK; if (left > .5 && n > s + left) n = s + left; } cuts.push(n); s = n; }
+      for (let i = 0; i < cuts.length - 1; i++) { const a = cuts[i], b = cuts[i + 1], q = W.plankAt(a, bend, wob), z = W.plankAt(b, bend, wob), w = Math.hypot(z.x - q.x, z.y - q.y); if (w < .3) continue; let sx, flip = 0; const sw = (b - a) / PK; if (a < s0 + l - .5) { if (o.jagL) { flip = 1; sx = PW - (b - s0) / PK; } else sx = (a - s0) / PK; } else if (a >= s1 - r - .5) sx = PW - (s1 - a) / PK; else sx = LC + (((a - 18) / PK) % MID + MID) % MID;
+        c.save(); c.translate(q.x, q.y - 3); c.rotate(Math.atan2(z.y - q.y, z.x - q.x)); if (flip) { c.translate(w, 0); c.scale(-1, 1); } c.drawImage(im, Math.max(0, Math.min(PW - 1, sx)), 0, Math.min(sw, PW), PH, flip ? -1 : 0, 0, w + 1, PH * PK); c.restore(); }
+    };
+    W.fin = (x, y, d, s, kind = 0) => { const c = K.c, i = IM[`fin${kind}`], k = .46 * s; c.save(); c.translate(x, y + 46); if (kind !== 2) c.scale(-d, 1); c.rotate(Math.sin(x * .02) * .06); c.drawImage(i, -i.width * k * .5, -i.height * k, i.width * k, i.height * k); c.restore(); };
+    // four drawings: it starts, it towers, it falls apart, it settles
+    W.splash = (x, y, v, h) => { if (v <= 0 || v >= .95) return; const c = K.c, n = v < .09 ? 0 : v < .45 ? 1 : v < .72 ? 2 : 3, u = [v / .09, (v - .09) / .36, (v - .45) / .27, (v - .72) / .23][n], k = h * 1.3 / 513, i = IM[`splash${n}`], sy = [.7 + u * .6, .72 + .36 * Math.sin(Math.min(1, u * 1.25) * Math.PI * .62), 1.12 - u * .3, 1 - u * .35][n], sx = [1.1, .92 + u * .14, 1.06 + u * .12, 1.15 + u * .25][n]; c.save(); c.translate(x, y + 100); if (Math.round(x) % 2) c.scale(-1, 1); c.scale(k * sx, k * sy); if (n === 3) c.globalAlpha = Math.min(1, (1 - u) * 2.5); c.drawImage(i, -i.width / 2, -i.height); c.restore(); };
+    Art.barrel = (open) => { const i = IM[open ? 'mineopen' : 'mine']; K.c.drawImage(i, -84, -163, 168, 163); };
+    Art.hook = (x, y) => { const c = K.c, k = .31, i = IM.hook, r = IM.rope, rw = 24.2, rh = r.height * 2 * .186; const top = y + 10 - 186; for (let n = 1; n < 30; n++) c.drawImage(r, x + 13 - rw / 2, top - n * rh, rw, rh + 1); c.drawImage(i, x - 57, top, i.width * k, i.height * k); };
+    Art.saw = (x, y) => { const c = K.c, i = IM.saw, w = 390, h = w * i.height / i.width; c.save(); c.translate(x, y); c.rotate(Math.PI / 2); c.drawImage(i, -w * .6, -h * .55, w, h); c.restore(); };
+    Art.boatBack = (p) => { const c = K.c, f = IM.rflag, n = 16, fx = 330, sw = fx / n; c.drawImage(IM.rpole, 237, -366, 55, 202); for (let i = 0; i < n; i++) c.drawImage(f, i * sw, 0, sw + 1, f.height, 56 + i * sw * .625, -541 + Math.sin(p * 7 + i * .5) * 9 * (1 - i / n), sw * .625 + .8, f.height * .625); c.drawImage(f, fx, 0, f.width - fx, f.height, 56 + fx * .625, -541, (f.width - fx) * .625, f.height * .625); };
+    Art.boatFront = () => K.c.drawImage(IM.hull, -285, -203, 572, 194);
+    // the clock face stays empty in the picture: the time is written on by the game. Returns the radius of the face
+    Art.clock = (hot, k = 1) => { const c = K.c, i = IM[hot ? 'clockred' : 'clock'], s = (hot ? .62 : .58) * k, [cx, cy, r] = hot ? [253, 257, 113] : [160, 227, 122]; c.drawImage(i, -cx * s, -cy * s, i.width * s, i.height * s); return r * s; };
   }
 })(window);

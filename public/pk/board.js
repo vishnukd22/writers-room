@@ -60,7 +60,7 @@
     if (d.picked != null && S.ch) el.querySelectorAll('.card').forEach((c) => { const on = Number(c.dataset.i) === d.picked; if (on && !c.classList.contains('pick')) { c.style.animation = 'none'; c.querySelector('.b').innerHTML = `<img src="${I.icon(S.ch.key)}" alt=""><h3>${esc(S.ch.title)}</h3>`; void c.offsetWidth; c.classList.add('pick'); } else if (!on) { c.style.animation = 'none'; void c.offsetWidth; c.classList.add('drop'); } });
   }
   function hud(S) {
-    const el = $('#hud'); const on = ['CARD', 'READY', 'PLAY', 'MOVE', 'GRAB', 'VOTE', 'SAW'].includes(S.phase); el.hidden = !on; if (!on) return; const max = S.stand ? 2 : S.maxSteps, n = S.steps;
+    const el = $('#hud'); const on = ['CARD', 'READY', 'PLAY', 'MOVE', 'GRAB', 'VOTE', 'SAW'].includes(S.phase); el.hidden = !on; if (!on) return; const max = S.stand ? 2 : S.maxSteps, n = Math.min(S.steps, max);
     put(el, `<div class="sail">${S.stand ? `Last stand${S.stand.who && S.phase !== 'VOTE' ? ` ${S.stand.i + 1} of 3` : ''}` : `Hot seat ${S.seat} of ${S.seats}`}</div><div class="sail edge ${n <= 1 ? 'hot' : ''}">${n <= 0 ? 'Off the edge!' : n === 1 ? 'Last step!' : `${n} steps left`}<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? '' : 'off'}"></i>`).join('')}</span></div><div class="sail rum">${[0, 1, 2].map((i) => `<img class="${i < S.barrels ? '' : 'gone'}" src="${I.barrelUrl(i >= S.barrels)}" alt="">`).join('')}</div>`);
   }
   let logo = null; function setLogo(u) { logo = u; }

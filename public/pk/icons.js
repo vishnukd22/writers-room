@@ -39,10 +39,10 @@
   const cache = {};
   function pic(key, w, h, fn, scale = 1) { if (cache[key]) return cache[key]; const o = document.createElement('canvas'); o.width = w * scale; o.height = h * scale; const c = o.getContext('2d'); c.scale(scale, scale); const k = K.c, b = K.boil; K.c = c; K.boil = 1; reset(); fn(c); K.c = k; K.boil = b; cache[key] = o; return o; }
   const url = (key, w, h, fn, s) => { const o = pic(key, w, h, fn, s); return o.__u || (o.__u = o.toDataURL()); };
-  const icon = (k, s = 1) => url(`icon-${k}-${s}`, 240, 240, (c) => { c.translate(120, 120); ICON[k](); }, s);
-  const cardBack = () => url('back', 300, 420, () => back(300, 420));
+  const P = '/assets/pk-art/', icon = (k) => `${P}ic-${k}.webp`; const drawnIcon = (k, s = 1) => url(`icon-${k}-${s}`, 240, 240, (c) => { c.translate(120, 120); ICON[k](); }, s);
+  const cardBack = () => `${P}cardback.webp`; const drawnBack = () => url('back', 300, 420, () => back(300, 420));
   const oddPic = (k, v, hard, s = 1) => url(`odd-${k}-${v}-${hard}`, 130, 110, (c) => { c.translate(67, 56); ODD[k](0, 0, 1, v, hard); }, s);
   const bird = (col, flip, gullToo) => pic(`b${col}${flip}${gullToo}`, 130, 130, () => (gullToo ? seagull(65, 104, 1.05, flip) : parrot(62, 118, 1, col, flip)), 1);
-  const barrelUrl = (broken) => url(`bar${broken ? 1 : 0}`, 140, 130, () => barrel(70, 66, 1, broken));
+  const barrelUrl = (broken) => `${P}${broken ? 'smash' : 'rum'}.webp`; const drawnBarrel = (broken) => url(`bar${broken ? 1 : 0}`, 140, 130, () => barrel(70, 66, 1, broken));
   G.Icons = { icon, cardBack, oddPic, bird, barrelUrl, ICON, ODD, parrot, seagull, barrel, pic, url };
 })(window);
