@@ -46,13 +46,13 @@ function shoot(s, ang, pow, now) {
   const v = pow * 0.42, r = ang * Math.PI / 180; let vx = Math.cos(r) * v; let vy = Math.sin(r) * v; let x = GUN[0] + Math.cos(r) * 11, y = GUN[1] + Math.sin(r) * 11; const path = [[x, y]]; let end = null; const sx = shipX(s, now + FLY);
   for (let i = 0; i < 4000 && !end; i++) {
     const dt = 0.02; vx += s.wind * dt; vy -= 10 * dt; x += vx * dt; y += vy * dt; if (i % 6 === 5) path.push([x, y]);
-    if (s.rock && Math.abs(x - s.rock[0]) < s.rock[1] * (1 - y / s.rock[2]) && y < s.rock[2]) end = 'rock'; else if (Math.abs(x - sx) < s.hw && y < 9) end = 'hit'; else if (Math.abs(x - sx) < s.hw * 0.45 && y < 24) end = 'hit'; else if (y <= 1) end = 'sea';
+    if (s.rock && Math.abs(x - s.rock[0]) < s.rock[1] * (1 - y / s.rock[2]) && y < s.rock[2]) end = 'rock'; else if (Math.abs(x - sx) < s.hw && y < 4) end = 'hit'; else if (Math.abs(x - sx) < s.hw * 0.3 && y < 11) end = 'hit'; else if (y <= 1) end = 'sea';
   }
   path.push([x, y]); const k = Math.max(1, Math.ceil(path.length / 60)); return { path: path.filter((_, i) => i % k === 0 || i === path.length - 1).map((p) => p.map((q) => Math.round(q * 10) / 10)), end: end || 'sea', x: Math.round(x * 10) / 10, off: Math.max(0, Math.abs(x - sx) - s.hw) };
 }
 
 // ------------------------------------------------------------ five-second chaos: twelve tiny jobs
-const JOBS = { swat: 'SWAT IT!', hair: 'PLUCK IT!', pour: 'FILL IT TO THE LINE!', cut: 'CUT THE ROPE!', dont: 'DO NOT TOUCH!', coin: 'CATCH IT!', big: 'TAP THE BIGGEST!', many: 'HOW MANY?', spin: 'SPIN IT TWICE!', red: 'TAP THE ONE THAT IS NOT RED!', stop: 'STOP IN THE GREEN!', up: 'TAP THE UPSIDE DOWN ONE!' };
+const JOBS = { swat: 'SWAT IT!', hair: 'PLUCK IT!', pour: 'FILL IT TO THE LINE!', cut: 'CUT THE ROPE!', dont: 'DO NOT TOUCH!', coin: 'CATCH IT!', big: 'TAP THE BIGGEST!', many: 'HOW MANY?', spin: 'SPIN IT TWICE!', red: "WHICH ONE ISN'T RED?", stop: 'STOP IN THE GREEN!', up: 'WHO IS UPSIDE DOWN?' };
 
 const MORE = {
   emoji: {
@@ -86,12 +86,12 @@ const MORE = {
   },
   cannon: {
     title: 'Cannon shot', secs: 60, short: 'Sink the ship. You have three cannonballs.',
-    make: (lv) => { const wind = at(lv, [0, pick([-0.8, 0.8]), pick([-1.4, -0.9, 0.9, 1.4]), pick([-1.8, 1.8]), pick([-2.3, 2.3])]); return { x: 88 + rnd(52), hw: at(lv, [9, 8.5, 8, 7.2, 6.5]), wind, rock: lv >= 3 ? [52 + rnd(12), 9, 26 + rnd(at(lv, [1, 1, 8, 14, 20]))] : null, move: at(lv, [0, 0, 0, 3.5, 5]), t0: Date.now(), ang: 45, pow: 50, shots: [], shot: null, old: [], best: 99 }; },
+    make: (lv) => { const gust = at(lv, [0, 1.2, 1.8, 2, 2.4]); const wind = Math.round((Math.random() * 2 - 1) * gust * 10) / 10; return { x: 84 + rnd(64), hw: at(lv, [6.5, 6.2, 6, 6, 6]), wind, gust, rock: lv >= 3 ? [52 + rnd(12), 9, 26 + rnd(at(lv, [1, 1, 8, 14, 20]))] : null, move: at(lv, [0, 0, 2.5, 3.5, 5]), t0: Date.now(), ang: 45, pow: 50, shots: [], shot: null, old: [], best: 99 }; },
     input(s, a, api) {
       if (s.shot || s.shots.length >= 3) return; const A = Math.round(clamp(Number(a.a), 10, 80)), P = Math.round(clamp(Number(a.p), 20, 100)); if (a.k === 'aim') { s.ang = A; s.pow = P; api.relay({ k: 'aim', a: A, p: P }); return; } if (a.k !== 'fire') return;
       s.ang = A; s.pow = P; const now = Date.now(); const r = shoot(s, A, P, now); s.shots.push({ a: A, p: P, end: r.end }); s.best = Math.min(s.best, r.end === 'hit' ? 0 : r.end === 'rock' ? 99 : r.off); s.at = now; s.shot = { path: r.path, end: r.end, ms: FLY, n: s.shots.length }; api.sfx('cannon'); api.sync();
       api.after(FLY, () => { api.sfx(r.end === 'hit' ? 'right' : r.end === 'rock' ? 'crack' : 'splash'); });
-      api.after(FLY + (r.end === 'hit' ? 1700 : 1100), () => { if (r.end === 'hit' || s.shots.length >= 3) return api.done(); s.old.push(r.path.filter((_, i) => i % 2 === 0)); s.shot = null; api.sync(); });
+      api.after(FLY + (r.end === 'hit' ? 1700 : 1100), () => { if (r.end === 'hit' || s.shots.length >= 3) return api.done(); s.old.push(r.path.filter((_, i) => i % 2 === 0)); s.shot = null; if (s.gust) { let w; do { w = Math.round((Math.random() * 2 - 1) * s.gust * 10) / 10; } while (Math.abs(w - s.wind) < s.gust * 0.35); s.wind = w; } api.sync(); });
     },
     result: (s) => (s.shots.some((x) => x.end === 'hit') ? 'win' : s.best <= 5 ? 'near' : 'fail'), pub: (s) => ({ x: s.x, hw: s.hw, wind: s.wind, rock: s.rock, move: s.move, t0: s.t0, ang: s.ang, pow: s.pow, shots: s.shots, shot: s.shot, old: s.old, at: s.at }),
     bot: (s, p) => { if (s.shot) return null; if (Math.random() < p * 0.38 + s.shots.length * 0.12) for (let i = 0; i < 300; i++) { const a = 30 + rnd(40), q = 40 + rnd(60); if (shoot(s, a, q, Date.now()).end === 'hit') return { k: 'fire', a, p: q }; } return { k: 'fire', a: 20 + rnd(55), p: 40 + rnd(60) }; }, pace: 6000, shout: true,
@@ -111,7 +111,7 @@ const MORE = {
     begin(s) { s.t0 = Date.now(); },
     input(s, a, api) {
       if (s.last || s.shots.length >= 5) return; const x = clamp(Number(a.x), -1.5, 1.5), y = clamp(Number(a.y), 0, 1.6); if (a.k === 'cur') { api.relay({ k: 'cur', x, y, on: a.on ? 1 : 0 }); return; } if (a.k !== 'kick') return;
-      const k0 = Math.sin((Date.now() - s.t0) / s.per * 6.283) * 0.42; const side = x < -0.33 ? 0 : x > 0.33 ? 2 : 1; const w = [1, 0.6, 1]; s.shots.forEach((q, i) => { w[q.side] += 0.9 + (i === s.shots.length - 1 ? 0.9 : 0); if (i && s.shots[i - 1].side === q.side) w[q.side] += 0.8; }); { const z = s.shots.slice(-3).map((q) => q.side); if (z.length > 1 && z[z.length - 1] !== z[z.length - 2]) w[z[z.length - 2]] += z.length > 2 && z[0] === z[2] ? 3 : 1.2; } // he also spots left, right, left, right
+      const k0 = Math.sin((Date.now() - s.t0) / s.per * 6.283) * 0.42; const side = x < -0.33 ? 0 : x > 0.33 ? 2 : 1; const w = [1, 0.6, 1]; s.shots.forEach((q, i) => { w[q.side] += 0.9 + (i === s.shots.length - 1 ? 0.9 : 0); if (i && s.shots[i - 1].side === q.side) w[q.side] += 0.8; }); { const z = s.shots.slice(-3).map((q) => q.side); if (z.length > 1 && z[z.length - 1] !== z[z.length - 2]) w[z[z.length - 2]] += z.length > 2 && z[0] === z[2] ? 3 : 1.2; } /* he also spots left, right, left, right */
       let g = 0; let r = Math.random() * (w[0] + w[1] + w[2]); while (g < 2 && (r -= w[g]) > 0) g++; if (Math.random() < s.read) g = side; const k1 = clamp(k0 * 0.35 + (g - 1) * 0.6, -0.74, 0.74); const d = Math.abs(x - k1);
       const res = Math.abs(x) > 1.0 || y > 1.0 ? 'miss' : d < s.reach * (y > 0.72 ? 0.55 : 1) ? 'save' : 'goal'; s.shots.push({ side, res }); s.last = { x, y, k0, k1, res }; s.at = Date.now(); api.sfx('kick'); api.after(560, () => api.sfx(res === 'goal' ? 'right' : 'wrong')); api.sync();
       const n = s.shots.filter((q) => q.res === 'goal').length; api.after(2000, () => { if (n >= 3 || s.shots.length >= 5 || n + 5 - s.shots.length < 2) return api.done(); s.last = null; api.sync(); });
