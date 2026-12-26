@@ -1,1 +1,0 @@
-Most pictures in this folder, and the files named i-*, s-* and some ic-*, are from Fluent Emoji by Microsoft (MIT License, https://github.com/microsoft/fluentui-emoji), with an ink outline added. The pirates, the prisoners and the ship props are Vishnu's own art.

@@ -31,7 +31,7 @@ const text = (v, n) => String(v || '').replace(/[^\p{L}\p{N} '&.:-]/gu, '').slic
 
 // ------------------------------------------------------------ fair share: how much of the picture is on each side of the cut?
 const SHAPES = Object.fromEntries(Object.entries(PICS.shapes).map(([k, v]) => { const b = Buffer.from(v.m, 'base64'); const px = []; for (let i = 0; i < 10000; i++) if (b[i >> 3] & (128 >> (i & 7))) px.push([(i % 100 + 0.5) / 100 - 0.5, (Math.floor(i / 100) + 0.5) / 100 - 0.5]); return [k, px]; }));
-const SNAME = { goat: 'the goat', hook: 'the hook', saw: "Chunk's saw", sauropod: 'a dinosaur', 't-rex': 'a dinosaur', 'spouting-whale': 'a whale', rhinoceros: 'a rhino', 'high-heeled-shoe': 'a shoe', 'running-shoe': 'a shoe', 'hiking-boot': 'a boot', 'roller-skate': 'a roller skate', 'old-key': 'an old key', 'ice-cream': 'ice cream', elephant: 'an elephant', umbrella: 'an umbrella' };
+const SNAME = { goat: 'the goat', hook: 'the hook', saw: "Chunk's saw", eship: 'an enemy ship', sailboat: 'a sailing boat', rollerskate: 'a roller skate', sewing: 'a sewing machine', elephant: 'an elephant', octopus: 'an octopus', owl: 'an owl', umbrella: 'an umbrella', scissors: 'the scissors', pizza: 'the pizza', cheese: 'the cheese', grapes: 'the grapes' };
 const DRAW = 0.8; // the picture fills this much of the square
 function split(name, rot, flip, a, b) { // a and b are in the square, 0 to 1
   const c = Math.cos(rot), s = Math.sin(rot); const dx = b[0] - a[0], dy = b[1] - a[1]; let l = 0; const P = SHAPES[name];
@@ -42,11 +42,14 @@ function split(name, rot, flip, a, b) { // a and b are in the square, 0 to 1
 // ------------------------------------------------------------ the cannon. The sea is 160 wide
 const GUN = [11, 13]; const FLY = 1700;
 const shipX = (s, t) => s.x + (s.move ? Math.sin((t - s.t0) / 1000 * 0.9) * s.move : 0);
+// how far his drawing of the rock reaches left and right of its peak, from the bottom to the top, as a share of its width
+const ROCK = [[0.57, 0.42], [0.57, 0.4], [0.54, 0.33], [0.52, 0.3], [0.4, 0.27], [0.37, 0.21], [0.34, 0.19], [0.25, 0.12], [0.17, 0.1], [0.13, 0.08], [0, 0]];
+const inRock = ([px, w, h], x, y) => { if (y >= h || y < 0) return false; const u = y / h * 10, i = Math.min(9, Math.floor(u)), k = x < px ? 0 : 1; return Math.abs(x - px) < w * (ROCK[i][k] + (ROCK[i + 1][k] - ROCK[i][k]) * (u - i)); };
 function shoot(s, ang, pow, now) {
   const v = pow * 0.42, r = ang * Math.PI / 180; let vx = Math.cos(r) * v; let vy = Math.sin(r) * v; let x = GUN[0] + Math.cos(r) * 11, y = GUN[1] + Math.sin(r) * 11; const path = [[x, y]]; let end = null; const sx = shipX(s, now + FLY);
   for (let i = 0; i < 4000 && !end; i++) {
     const dt = 0.02; vx += s.wind * dt; vy -= 10 * dt; x += vx * dt; y += vy * dt; if (i % 6 === 5) path.push([x, y]);
-    if (s.rock && Math.abs(x - s.rock[0]) < s.rock[1] * (1 - y / s.rock[2]) && y < s.rock[2]) end = 'rock'; else if (Math.abs(x - sx) < s.hw && y < 4) end = 'hit'; else if (Math.abs(x - sx) < s.hw * 0.3 && y < 11) end = 'hit'; else if (y <= 1) end = 'sea';
+    if (s.rock && inRock(s.rock, x, y)) end = 'rock'; else if (Math.abs(x - sx) < s.hw && y < 4) end = 'hit'; else if (Math.abs(x - sx) < s.hw * 0.3 && y < 11) end = 'hit'; else if (y <= 1) end = 'sea';
   }
   path.push([x, y]); const k = Math.max(1, Math.ceil(path.length / 60)); return { path: path.filter((_, i) => i % k === 0 || i === path.length - 1).map((p) => p.map((q) => Math.round(q * 10) / 10)), end: end || 'sea', x: Math.round(x * 10) / 10, off: Math.max(0, Math.abs(x - sx) - s.hw) };
 }
@@ -86,7 +89,7 @@ const MORE = {
   },
   cannon: {
     title: 'Cannon shot', secs: 60, short: 'Sink the ship. You have three cannonballs.',
-    make: (lv) => { const gust = at(lv, [0, 1.2, 1.8, 2, 2.4]); const wind = Math.round((Math.random() * 2 - 1) * gust * 10) / 10; return { x: 84 + rnd(64), hw: at(lv, [6.5, 6.2, 6, 6, 6]), wind, gust, rock: lv >= 3 ? [52 + rnd(12), 9, 26 + rnd(at(lv, [1, 1, 8, 14, 20]))] : null, move: at(lv, [0, 0, 2.5, 3.5, 5]), t0: Date.now(), ang: 45, pow: 50, shots: [], shot: null, old: [], best: 99 }; },
+    make: (lv) => { const gust = at(lv, [0, 1.2, 1.8, 2, 2.4]); const wind = Math.round((Math.random() * 2 - 1) * gust * 10) / 10; return { x: 84 + rnd(64), hw: at(lv, [6.5, 6.2, 6, 6, 6]), wind, gust, rock: lv >= 3 ? ((h) => [50 + rnd(9), Math.round(h * 7.2) / 10, h])(26 + rnd(at(lv, [1, 1, 8, 14, 20]))) : null, move: at(lv, [0, 0, 2.5, 3.5, 5]), t0: Date.now(), ang: 45, pow: 50, shots: [], shot: null, old: [], best: 99 }; },
     input(s, a, api) {
       if (s.shot || s.shots.length >= 3) return; const A = Math.round(clamp(Number(a.a), 10, 80)), P = Math.round(clamp(Number(a.p), 20, 100)); if (a.k === 'aim') { s.ang = A; s.pow = P; api.relay({ k: 'aim', a: A, p: P }); return; } if (a.k !== 'fire') return;
       s.ang = A; s.pow = P; const now = Date.now(); const r = shoot(s, A, P, now); s.shots.push({ a: A, p: P, end: r.end }); s.best = Math.min(s.best, r.end === 'hit' ? 0 : r.end === 'rock' ? 99 : r.off); s.at = now; s.shot = { path: r.path, end: r.end, ms: FLY, n: s.shots.length }; api.sfx('cannon'); api.sync();
