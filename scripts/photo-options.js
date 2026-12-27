@@ -2,11 +2,11 @@
 'use strict';
 const fs = require('fs'); const path = require('path'); const sharp = require('sharp');
 const N = Number(process.env.SHARDS || 1), S = Number(process.env.SHARD || 0);
-const L = fs.readFileSync(path.join(__dirname, process.env.TERMS || 'photo-terms.txt'), 'utf8').trim().split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }).filter((_, i) => i % N === S);
+const L = fs.readFileSync(path.join(__dirname, process.env.TERMS || 'photo-terms2.txt'), 'utf8').trim().split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }).filter((_, i) => i % N === S);
 const UA = 'BID-COIN-party-game/1.2 (https://vgamenight.com; https://github.com/vishnukd22/writers-room) node-fetch';
 const C = 'https://commons.wikimedia.org/w/api.php', W = 'https://www.wikidata.org/w/api.php';
 const sleep = (t) => new Promise((r) => setTimeout(r, t)); let last = 0; const codes = {};
-async function get(u, bin) { for (let i = 0; i < 5; i++) { const g = 1000 - (Date.now() - last); if (g > 0) await sleep(g); last = Date.now(); try { const r = await fetch(u, { headers: { 'User-Agent': UA } }); if (r.status === 429 || r.status >= 500) { codes[r.status] = (codes[r.status] || 0) + 1; await sleep(1000 * Math.min(90, Number(r.headers.get('retry-after')) || 10 * (i + 1))); continue; } if (!r.ok) { codes[r.status] = (codes[r.status] || 0) + 1; return null; } if (bin) return Buffer.from(await r.arrayBuffer()); const j = await r.json(); if (j.error) { codes[j.error.code] = (codes[j.error.code] || 0) + 1; if (codes[j.error.code] < 3) console.log(JSON.stringify(j.error).slice(0, 300)); await sleep(6000 * (i + 1)); continue; } return j; } catch (e) { codes[e.message] = (codes[e.message] || 0) + 1; await sleep(3000); } } return null; }
+async function get(u, bin) { for (let i = 0; i < 9; i++) { const g = 1000 - (Date.now() - last); if (g > 0) await sleep(g); last = Date.now(); try { const r = await fetch(u, { headers: { 'User-Agent': UA } }); if (r.status === 429 || r.status >= 500) { codes[r.status] = (codes[r.status] || 0) + 1; await sleep(1000 * Math.min(90, Number(r.headers.get('retry-after')) || 10 * (i + 1))); continue; } if (!r.ok) { codes[r.status] = (codes[r.status] || 0) + 1; return null; } if (bin) return Buffer.from(await r.arrayBuffer()); const j = await r.json(); if (j.error) { codes[j.error.code] = (codes[j.error.code] || 0) + 1; if (codes[j.error.code] < 3) console.log(JSON.stringify(j.error).slice(0, 300)); await sleep(9000 + 5000 * i + Math.random() * 6000); continue; } return j; } catch (e) { codes[e.message] = (codes[e.message] || 0) + 1; await sleep(3000); } } return null; }
 const q = (o) => new URLSearchParams({ format: 'json', formatversion: '2', ...o }).toString();
 const BAD = /\b(logo|map of|diagram|icon|flag|coat of arms|chart|schematic|patent|signature|screenshot|svg|drawing|engraving|poster for)\b/i;
 const II = { prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '330' };
@@ -23,5 +23,5 @@ const II = { prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '330' };
     out[id] = tiles.map((x) => x.t); if (tiles.length) await sharp({ create: { width: 960, height: 120, channels: 3, background: '#fff' } }).composite(tiles.map((x, i) => ({ input: x.b, left: i * 120, top: 0 }))).jpeg({ quality: 72 }).toFile(path.join(D, `${id}.jpg`));
     console.log(id, term, tiles.length);
   }
-  fs.writeFileSync(path.join(D, `options.${S}.json`), JSON.stringify(out)); console.log('codes', JSON.stringify(codes), Object.keys(out).length, 'of', L.length);
+  fs.writeFileSync(path.join(D, `options.b${S}.json`), JSON.stringify(out)); console.log('codes', JSON.stringify(codes), Object.keys(out).length, 'of', L.length);
 })();
