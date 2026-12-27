@@ -18,7 +18,7 @@ const LOCAL_DIR = path.join(__dirname, '..', 'public', 'assets', 'bc', 'items');
 const CACHE = path.join(os.tmpdir(), 'bidcoin-photos-v2.json');
 const OVERRIDES = path.join(__dirname, 'bc-photo-overrides.json');
 const WIDTH = 500; // a standard Wikimedia thumbnail size
-const UA = () => `BID-COIN-party-game/2.0 (${process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'private party game'}; photo lookups for a home party game)`;
+const UA = () => `BID-COIN-party-game/2.0 (${process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://vgamenight.com'}; https://github.com/vishnukd22/writers-room)`;
 
 const BAD_TITLE = /\b(logo|map|diagram|icon|flag|coat of arms|chart|schematic|blueprint|patent|signature|screenshot|banknote|svg|clipart|clip art|drawing|sketch|illustration|engraving|cartoon|poster for|advert|advertisement|manual|catalogue page|label)\b/i;
 const BAD_DESC = /\b(company|band|film|album|song|single by|television|tv series|organi[sz]ation|village|city|town|family name|given name|surname|disambiguation|human|footballer|actor|singer|club|magazine|video game|episode|novel|musical group|record label|software|website|fictional|game show|river|mountain|journal|newspaper|scholarly article|scientific article|football team|sports team)\b/i;
@@ -34,6 +34,9 @@ try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(CACHE, 'utf
 let local = new Set();
 function scanLocal() { try { local = new Set(fs.readdirSync(LOCAL_DIR).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5))); } catch (e) { local = new Set(); } }
 scanLocal();
+// who took each saved photo (our copies are printed in the game's ink style, so the credit says so)
+let saved = {}; try { saved = JSON.parse(fs.readFileSync(path.join(LOCAL_DIR, '..', 'credits.json'), 'utf8')); } catch (e) { saved = {}; }
+const savedInfo = (id) => { const c = local.has(id) && saved[id]; return c ? { url: `/assets/bc/items/${id}.webp`, credit: `${String(c.author).slice(0, 80)}, ${c.license}, via Wikimedia Commons${id.startsWith('ntd-') ? '' : ' (edited)'}`, page: c.page, file: c.file } : null; };
 let saveTimer = null;
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { fs.writeFileSync(CACHE, JSON.stringify(Object.fromEntries([...found].filter(([, v]) => v.url)))); } catch (e) { /* fine */ } }, 3000); }
 
@@ -191,8 +194,8 @@ function urlFor(id) {
   if (local.has(id)) return `/assets/bc/items/${id}.webp`;
   const f = found.get(id); return f && f.url ? `/bidcoin/photo/${encodeURIComponent(id)}` : null;
 }
-function creditFor(id) { const f = found.get(id); return f && f.credit ? f.credit : null; }
-function info(id) { const f = found.get(id); return f && f.url ? f : null; }
+function creditFor(id) { const f = savedInfo(id) || found.get(id); return f && f.credit ? f.credit : null; }
+function info(id) { const f = savedInfo(id) || found.get(id); return f && f.url ? f : null; }
 function status() {
   const all = ALL();
   return { items: all.length, withPhoto: all.filter((i) => urlFor(i.id)).length, stillLooking: queue.length + running, noPhotoFound: [...found].filter(([, v]) => v.none).map(([k]) => k), ...stats, sinceSeconds: Math.round((Date.now() - stats.started) / 1000) };

@@ -12,12 +12,19 @@ on:
         description: 'Fetch every photo again from scratch'
         type: boolean
         default: false
+      script:
+        description: 'Which tool to run'
+        default: 'scripts/fetch-bc-images.js'
 permissions:
   contents: write
 jobs:
   photos:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,11 +36,15 @@ jobs:
         env:
           REDO: ${{ inputs.redo }}
           ALL: ${{ inputs.all }}
-        run: node scripts/fetch-bc-images.js
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 8
+          PICKED: 1
+          MINUTES: 25
+        run: node ${{ inputs.script || 'scripts/fetch-bc-images.js' }}
       - name: Save them to the repo
         run: |
           git config user.name "bidcoin-photo-robot"
           git config user.email "bidcoin-photo-robot@users.noreply.github.com"
-          git add public/assets/bc
+          git add public/assets/bc scripts
           git commit -m "BID-COIN! item photos from Wikimedia Commons" || echo "Nothing new to save"
-          git push
+          for i in 1 2 3 4 5 6 7 8 9 10; do git pull --rebase && git push && break; sleep $((RANDOM % 8 + 2)); done
