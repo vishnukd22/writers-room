@@ -113,7 +113,7 @@ async function find(item, override) {
       if (!ii || !ii.thumburl) { missed.push(it.id); console.log(`  no photo  ${it.id}  (${it.q})`); return; }
       const buf = await get(ii.thumburl, 'buf');
       if (!buf) { missed.push(it.id); console.log(`  download failed  ${it.id}`); return; }
-      await sharp(buf).rotate().resize(SIZE, SIZE, { fit: 'cover', position: sharp.strategy.attention }).webp({ quality: 72 }).toFile(path.join(OUT, `${it.id}.webp`));
+      await sharp(buf).rotate().flatten({ background: '#fff' }).resize(SIZE, SIZE, { fit: 'cover', position: sharp.strategy.attention }).webp({ quality: 72 }).toFile(path.join(OUT, `${it.id}.webp`));
       const m = ii.extmetadata || {};
       credits[it.id] = { author: strip(m.Artist?.value).slice(0, 140) || 'Unknown', license: strip(m.LicenseShortName?.value) || strip(m.License?.value) || 'see source', page: ii.descriptionurl || '', file: ii.title };
       console.log(`  ok  ${it.id}  <-  ${ii.title}`);
