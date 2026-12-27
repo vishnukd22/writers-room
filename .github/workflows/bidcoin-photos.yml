@@ -38,6 +38,7 @@ jobs:
           ALL: ${{ inputs.all }}
           SHARD: ${{ matrix.shard }}
           SHARDS: 8
+          PICKED: 1
           MINUTES: 25
         run: node ${{ inputs.script || 'scripts/fetch-bc-images.js' }}
       - name: Save them to the repo

@@ -99,12 +99,12 @@ async function find(item, override) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  let credits = {}; try { credits = JSON.parse(fs.readFileSync(CREDITS, 'utf8')); } catch (e) { credits = {}; }
+  let credits = {}; try { credits = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'assets', 'bc', 'credits.json'), 'utf8')); } catch (e) { credits = {}; } const before = JSON.stringify(credits); const old = JSON.parse(before);
   let overrides = {}; try { overrides = JSON.parse(fs.readFileSync(OVERRIDES, 'utf8')); } catch (e) { overrides = {}; }
-  const redo = new Set(String(process.env.REDO || '').split(/[\s,]+/).filter(Boolean));
+  const redo = new Set(String(process.env.REDO || '').split(/[\s,]+/).filter(Boolean)); const picked = Object.entries(overrides).filter(([id, f]) => (credits[id] || {}).file !== f).map(([id]) => id); picked.forEach((id) => redo.add(id)); // anything whose chosen photo changed
   const all = /^(1|true|yes)$/i.test(process.env.ALL || '');
   const list = [...ITEMS, ...CONTAINERS, ...NTD];
-  const todo = list.filter((it, i) => i % SHARDS === SHARD).filter((it) => all || redo.has(it.id) || !fs.existsSync(path.join(OUT, `${it.id}.webp`)));
+  const todo = list.filter((it, i) => i % SHARDS === SHARD).filter((it) => !process.env.PICKED || redo.has(it.id)).filter((it) => all || redo.has(it.id) || !fs.existsSync(path.join(OUT, `${it.id}.webp`)));
   console.log(`BID-COIN! photos: ${list.length} items, fetching ${todo.length}`);
   const missed = [];
   const one = async (it) => {
@@ -121,7 +121,7 @@ async function find(item, override) {
   };
   const line = [...todo]; await Promise.all([1].map(async () => { while (line.length && Date.now() < STOP_AT) await one(line.shift()); }));
   if (Object.keys(cands).length) fs.writeFileSync(CANDIDATES, `${JSON.stringify(cands)}\n`);
-  const ordered = Object.fromEntries(Object.keys(credits).sort().map((k) => [k, credits[k]]));
+  const ordered = Object.fromEntries(Object.keys(credits).filter((k) => JSON.stringify(credits[k]) !== JSON.stringify(old[k])).sort().map((k) => [k, credits[k]]));
   fs.writeFileSync(CREDITS, `${JSON.stringify(ordered, null, 1)}\n`);
   const have = list.filter((it) => fs.existsSync(path.join(OUT, `${it.id}.webp`))).length;
   console.log(`asked ${seen.asked} times, waited ${seen.waited}s, ${JSON.stringify(seen.codes)}`);
