@@ -24,9 +24,9 @@ const CREDITS = path.join(ROOT, 'public', 'assets', 'bc', `credits${TAG}.json`);
 const OVERRIDES = path.join(ROOT, 'server', 'bc-photo-overrides.json');
 const WIKIDATA = process.env.WIKIDATA_API || 'https://www.wikidata.org/w/api.php';
 const COMMONS = process.env.COMMONS_API || 'https://commons.wikimedia.org/w/api.php';
-const UA = 'BID-COIN-party-game/1.0 (private party game; photo fetcher run from GitHub Actions)';
+const UA = 'BID-COIN-party-game/1.2 (https://vgamenight.com; https://github.com/vishnukd22/writers-room) node-fetch';
 const SIZE = 520;
-const CANDIDATES = path.join(ROOT, 'scripts', `candidates${TAG}.json`); const cands = {}; // other photos that would fit, for picking a better one by hand
+const CANDIDATES = path.join(ROOT, 'scripts', `candidates${TAG}.json`); let cands = {}; try { cands = JSON.parse(fs.readFileSync(CANDIDATES, 'utf8')); } catch (e) { cands = {}; } // other photos that would fit, for picking a better one by hand
 
 const BAD_TITLE = /\b(logo|map|diagram|icon|flag|coat of arms|chart|schematic|blueprint|patent|signature|screenshot|banknote|svg|clipart|clip art|drawing|sketch|illustration|engraving|cartoon|poster for)\b/i;
 const BAD_DESC = /\b(company|band|film|album|song|single by|television|tv series|organi[sz]ation|village|city|town|family name|given name|surname|disambiguation|human|footballer|actor|singer|rapper|club|magazine|video game|episode|novel|musical group|record label|software|website|fictional|game show|river|mountain|journal|newspaper|scholarly article|scientific article|airline|restaurant chain|football team|sports team|asteroid|genus|species of)\b/i;
@@ -34,16 +34,19 @@ const BAD_DESC = /\b(company|band|film|album|song|single by|television|tv series
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
 const strip = (html) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
+// Wikimedia blocks anyone who asks too fast, so: one request at a time, spaced out, and when it says "wait", we wait
+let last = 0; const seen = { asked: 0, waited: 0, codes: {} };
 async function get(url, as = 'json') {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
+    const gap = Number(process.env.GAP || 1100) - (Date.now() - last); if (gap > 0) await sleep(gap); last = Date.now(); seen.asked++;
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA } });
-      if (r.status === 429 || r.status >= 500) { await sleep(1500 * (i + 1)); continue; }
-      if (!r.ok) return null;
+      const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA, 'Accept-Encoding': 'gzip' } });
+      if (r.status === 429 || r.status >= 500) { const w = Math.min(90, Number(r.headers.get('retry-after')) || 12 * (i + 1)); seen.waited += w; seen.codes[r.status] = (seen.codes[r.status] || 0) + 1; if (seen.codes[r.status] < 4) console.log(`  asked to wait ${w}s (${r.status}) by ${new URL(url).host}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`); await sleep(w * 1000); continue; }
+      if (!r.ok) { seen.codes[r.status] = (seen.codes[r.status] || 0) + 1; return null; }
       return as === 'json' ? await r.json() : Buffer.from(await r.arrayBuffer());
-    } catch (e) { await sleep(1000 * (i + 1)); }
+    } catch (e) { await sleep(2500 * (i + 1)); }
   }
-  return null;
+  throw new Error('blocked');
 }
 const qs = (o) => new URLSearchParams({ format: 'json', formatversion: '2', origin: '*', ...o }).toString();
 
@@ -57,7 +60,7 @@ async function viaWikidata(term) {
   return file ? `File:${file}` : null;
 }
 async function fileInfo(title) {
-  const r = await get(`${COMMONS}?${qs({ action: 'query', titles: title, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '640' })}`);
+  const r = await get(`${COMMONS}?${qs({ action: 'query', titles: title, prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|License', iiurlwidth: '500' })}`);
   const page = r?.query?.pages?.[0]; const ii = page?.imageinfo?.[0];
   return ii ? { title: page.title, ...ii } : null;
 }
@@ -70,7 +73,7 @@ function good(ii) {
 // Commons search, best match first, skipping maps, logos, drawings and tiny files
 const STOP = new Set(['the', 'and', 'with', 'of', 'a', 'an', 'for', 'old', 'set', 'pile']);
 async function viaCommons(term, id) {
-  const r = await get(`${COMMONS}?${qs({ action: 'query', generator: 'search', gsrsearch: `${term} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '20', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '640' })}`);
+  const r = await get(`${COMMONS}?${qs({ action: 'query', generator: 'search', gsrsearch: `${term} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '20', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|License', iiurlwidth: '500' })}`);
   const pages = (r?.query?.pages || []).map((p) => ({ title: p.title, index: p.index ?? 99, ...(p.imageinfo?.[0] || {}) })).filter(good);
   const words = term.toLowerCase().replace(/[()'"]/g, ' ').split(/\s+/).filter((w) => w.length > 1 && !STOP.has(w));
   const hits = (p) => words.filter((w) => p.title.toLowerCase().includes(w)).length;
@@ -83,10 +86,7 @@ async function find(item, override) {
   const term = override || item.q || item.name;
   if (/^File:/i.test(term)) { const ii = await fileInfo(term); return ii && ii.thumburl ? ii : null; }
   const plain = term.replace(/^(c|wd):/, '');
-  if (!/^c:/.test(term)) {
-    const file = await viaWikidata(plain);
-    if (file) { const ii = await fileInfo(file); if (good(ii)) { await viaCommons(plain, item.id); return ii; } }
-  }
+  if (/^wd:/.test(term)) { const file = await viaWikidata(plain); if (file) { const ii = await fileInfo(file); if (good(ii)) return ii; } }
   // the full search first, then shorter versions of it (words dropped from the end) until something fits
   const parts = plain.split(/\s+/);
   for (let n = parts.length; n >= Math.min(2, parts.length); n--) { const ii = await viaCommons(parts.slice(0, n).join(' '), item.id); if (ii) return ii; }
@@ -114,12 +114,12 @@ async function find(item, override) {
       credits[it.id] = { author: strip(m.Artist?.value).slice(0, 140) || 'Unknown', license: strip(m.LicenseShortName?.value) || strip(m.License?.value) || 'see source', page: ii.descriptionurl || '', file: ii.title };
       console.log(`  ok  ${it.id}  <-  ${ii.title}`);
     } catch (e) { missed.push(it.id); console.log(`  error  ${it.id}  ${e.message}`); }
-    await sleep(150);
   };
-  const line = [...todo]; await Promise.all([1, 2].map(async () => { while (line.length && Date.now() < STOP_AT) await one(line.shift()); }));
+  const line = [...todo]; await Promise.all([1].map(async () => { while (line.length && Date.now() < STOP_AT) await one(line.shift()); }));
   if (Object.keys(cands).length) fs.writeFileSync(CANDIDATES, `${JSON.stringify(cands)}\n`);
   const ordered = Object.fromEntries(Object.keys(credits).sort().map((k) => [k, credits[k]]));
   fs.writeFileSync(CREDITS, `${JSON.stringify(ordered, null, 1)}\n`);
   const have = list.filter((it) => fs.existsSync(path.join(OUT, `${it.id}.webp`))).length;
+  console.log(`asked ${seen.asked} times, waited ${seen.waited}s, ${JSON.stringify(seen.codes)}`);
   console.log(`\nDone. ${have} of ${list.length} items have a photo.${missed.length ? ` Still missing: ${missed.join(', ')}` : ''}`);
 })();
