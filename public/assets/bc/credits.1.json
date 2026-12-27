@@ -1,4 +1,10 @@
 {
+ "1hz-engine": {
+  "author": "Berndw~enwiki",
+  "license": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:TOYOTA_1HZ_engine_01.jpg",
+  "file": "File:TOYOTA 1HZ engine 01.jpg"
+ },
  "barbie-1959": {
   "author": "Librarygurl",
   "license": "CC BY-SA 4.0",
@@ -17,11 +23,35 @@
   "page": "https://commons.wikimedia.org/wiki/File:BlackBerry_Bold_9900_on_its_Charging_Pod.jpg",
   "file": "File:BlackBerry Bold 9900 on its Charging Pod.jpg"
  },
+ "blacksmith-anvil": {
+  "author": "Oliver Dixon",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:%22Blacksmith%27s_Anvil%22_-_geograph.org.uk_-_7492397.jpg",
+  "file": "File:\"Blacksmith's Anvil\" - geograph.org.uk - 7492397.jpg"
+ },
+ "bmw-m3-e30": {
+  "author": "Matti Blume",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:BMW_M3,_BAS_24,_Brussels_(P1170489).jpg",
+  "file": "File:BMW M3, BAS 24, Brussels (P1170489).jpg"
+ },
  "bowler-hat": {
   "author": "Peloponnesian Folklore Foundation",
   "license": "CC BY-SA 4.0",
   "page": "https://commons.wikimedia.org/wiki/File:Bowler_hat,_Vienna,_mid-20th_century.jpg",
   "file": "File:Bowler hat, Vienna, mid-20th century.jpg"
+ },
+ "brass-knuckle-ring": {
+  "author": "Gordon Griffiths",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Empty_Ring_Road_-_geograph.org.uk_-_1423360.jpg",
+  "file": "File:Empty Ring Road - geograph.org.uk - 1423360.jpg"
+ },
+ "broken-speakers": {
+  "author": "Tim Evanson from Cleveland Heights, Ohio, USA",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:CFD_speakers_-_Collinwood_Fire_Memorial_-_Lake_View_Cemetery_(27623786128).jpg",
+  "file": "File:CFD speakers - Collinwood Fire Memorial - Lake View Cemetery (27623786128).jpg"
  },
  "casio-vl1": {
   "author": "No machine-readable author provided. Jyoti Mishra assumed (based on copyright claims).",
@@ -34,6 +64,12 @@
   "license": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:Blue_and_white_porcelain_vase_in_a_wooden_lattice_shelf,_Lan_Su_Chinese_Garden.jpg",
   "file": "File:Blue and white porcelain vase in a wooden lattice shelf, Lan Su Chinese Garden.jpg"
+ },
+ "dalek": {
+  "author": "PerfidiousSnatch",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Dalek_prop.jpg",
+  "file": "File:Dalek prop.jpg"
  },
  "delorean": {
   "author": "Kevin Abato , www.grenexmedia.com",
@@ -77,11 +113,29 @@
   "page": "https://commons.wikimedia.org/wiki/File:1978_Toyota_Land_Cruiser_FJ40_4.2.jpg",
   "file": "File:1978 Toyota Land Cruiser FJ40 4.2.jpg"
  },
+ "friendship-bracelets": {
+  "author": "Akashdoley13",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Friendship_bracelets_and_Taylor_swift.jpg",
+  "file": "File:Friendship bracelets and Taylor swift.jpg"
+ },
+ "golden-record": {
+  "author": "NASA/JPL",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Voyager-golden-record-etching-7-28-77_30548567140_o.jpg",
+  "file": "File:Voyager-golden-record-etching-7-28-77 30548567140 o.jpg"
+ },
  "gulf-pearls": {
   "author": "Daderot",
   "license": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:Amulet_necklace,_Tibet,_early_20th_century,_pearl,_coral,_amber,_turquoise,_silver,_brass_-_Fernbank_Museum_of_Natural_History_-_DSC00073.JPG",
   "file": "File:Amulet necklace, Tibet, early 20th century, pearl, coral, amber, turquoise, silver, brass - Fernbank Museum of Natural History - DSC00073.JPG"
+ },
+ "iwc-pilot": {
+  "author": "Original photograph IWC Big Pilot St Exupery edition.JPG : Ferengi Cropping the original file and turning the watch exactly vertical: Pittig",
+  "license": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:IWC_Big_Pilot_St_Exupery_Edition_(cropped).jpg",
+  "file": "File:IWC Big Pilot St Exupery Edition (cropped).jpg"
  },
  "lava-lamp": {
   "author": "Telstardom",
@@ -107,11 +161,23 @@
   "page": "https://commons.wikimedia.org/wiki/File:Laterna_magica_Aulendorf.jpg",
   "file": "File:Laterna magica Aulendorf.jpg"
  },
+ "mavic-3": {
+  "author": "C.Stadler/Bwag",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:DJI_-_Drohne_Mavic_4_Pro.JPG",
+  "file": "File:DJI - Drohne Mavic 4 Pro.JPG"
+ },
  "metal-detector": {
   "author": "Tomás Del Coro from Las Vegas, Nevada, USA",
   "license": "CC BY-SA 2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Treasure_Hunter_(7581125700).jpg",
   "file": "File:Treasure Hunter (7581125700).jpg"
+ },
+ "mini-cooper-1990": {
+  "author": "Jonathan Billinger",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:A_Classic_Mini_Cooper_S_in_Evesham_-_geograph.org.uk_-_1549116.jpg",
+  "file": "File:A Classic Mini Cooper S in Evesham - geograph.org.uk - 1549116.jpg"
  },
  "minimoog": {
   "author": "Alain from Canada",
@@ -119,11 +185,29 @@
   "page": "https://commons.wikimedia.org/wiki/File:Minimoog_model_D_(1975)_(by_Alain,_6919141447).jpg",
   "file": "File:Minimoog model D (1975) (by Alain, 6919141447).jpg"
  },
+ "mood-ring": {
+  "author": "Moodman001",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Original_Mood_Stone_ring.jpg",
+  "file": "File:Original Mood Stone ring.jpg"
+ },
+ "nautilus-shell": {
+  "author": "Anonymous ( Netherlands ) Unknown author",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Dutch_-_Nautilus_Cup_-_Walters_57989_-_Profile.jpg",
+  "file": "File:Dutch - Nautilus Cup - Walters 57989 - Profile.jpg"
+ },
  "ntd-chanel-5": {
   "author": "Foto: Jonn Leffmann",
   "license": "CC BY 3.0",
   "page": "https://commons.wikimedia.org/wiki/File:CHANEL_N%C2%B05.jpg",
   "file": "File:CHANEL N°5.jpg"
+ },
+ "ntd-haribo": {
+  "author": "Brycenrichter",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Haribo_Goldbears_Treat_Size.jpg",
+  "file": "File:Haribo Goldbears Treat Size.jpg"
  },
  "ntd-ivory": {
   "author": "Anonymous Unknown author",
@@ -155,6 +239,12 @@
   "page": "https://commons.wikimedia.org/wiki/File:Polaroid_SX-70_(4462345243).jpg",
   "file": "File:Polaroid SX-70 (4462345243).jpg"
  },
+ "quran-manuscript": {
+  "author": "Bonhams",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:An_illuminated_manuscript_leaf,_the_opening_page_of_the_second_part_of_Firdausi%27s_Shahnama_(the_reign_of_Luhrasb),_Persia,_16th_-_17th_Century.jpg",
+  "file": "File:An illuminated manuscript leaf, the opening page of the second part of Firdausi's Shahnama (the reign of Luhrasb), Persia, 16th - 17th Century.jpg"
+ },
  "rolex-box-only": {
   "author": "Tyne & Wear Archives & Museums",
   "license": "No restrictions",
@@ -166,6 +256,18 @@
   "license": "CC BY 2.5",
   "page": "https://commons.wikimedia.org/wiki/File:Rolodex.agr.jpg",
   "file": "File:Rolodex.agr.jpg"
+ },
+ "samovar": {
+  "author": "Internet Archive Book Images",
+  "license": "No restrictions",
+  "page": "https://commons.wikimedia.org/wiki/File:The_boy_travellers_in_the_Russian_empire-_adventures_of_two_youths_in_a_journey_in_European_and_Asiatic_Russia,_with_accounts_of_a_tour_across_Siberia.._(1886)_(14580361270).jpg",
+  "file": "File:The boy travellers in the Russian empire- adventures of two youths in a journey in European and Asiatic Russia, with accounts of a tour across Siberia.. (1886) (14580361270).jpg"
+ },
+ "singer-treadle": {
+  "author": "Dennis van Zuijlekom from Ermelo, The Netherlands",
+  "license": "CC BY-SA 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Singer_66K_Treadle_Sewing_Machine_(49632257126).png",
+  "file": "File:Singer 66K Treadle Sewing Machine (49632257126).png"
  },
  "smoke-alarms": {
   "author": "No machine-readable author provided. Nordelch assumed (based on copyright claims).",
@@ -190,6 +292,18 @@
   "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Deff_-_Tambourine,_p._579_in_Thomson,_1859.jpg",
   "file": "File:Deff - Tambourine, p. 579 in Thomson, 1859.jpg"
+ },
+ "telstar-1970": {
+  "author": "Zac allan",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Adidas_Telstar_Mexico_1970_Official_ball.jpg",
+  "file": "File:Adidas Telstar Mexico 1970 Official ball.jpg"
+ },
+ "thermomix": {
+  "author": "Cocobb8",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Thermomix_TM6_Vorwerk.jpg",
+  "file": "File:Thermomix TM6 Vorwerk.jpg"
  },
  "tom-tom": {
   "author": "Guyver8400 at English Wikipedia",
