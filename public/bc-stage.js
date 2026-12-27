@@ -118,8 +118,8 @@ window.BCStage = (() => {
     if (!small && p.cards) { const q = 0.4 * Math.max(0.7, G.kk); for (let j = 0; j < Math.min(3, p.cards); j++) stamp(g, cardBack('#3a4656'), x - G.w * 0.4 + j * 15 * G.kk, y + 14 * G.kk, { s: q, r: -0.2 + j * 0.17, ay: 0.85 }); }
     const k = st(); const tab = (A?.table?.[p.id] || []); if (S.phase === 'AUCTION' && !small) {
       // whatever is on the table sits up on the counter
-      const up = [...tab]; if (k && T - E.slam > 1.3 && !out && (p.own || {})[k.k] && !tab.includes(k.k)) up.push(k.k);
-      up.forEach((it, j) => { const live = k && it === k.k; const q = live ? back(seg(T - E.slam, 1.3 + i * 0.05, 1.65 + i * 0.05)) : 1; const sz = 74 * G.kk; pic(g, ITEM[it], x + (j - (up.length - 1) / 2) * sz * 1.05, y + 10 * G.kk - (live ? 6 + Math.sin(T * 8 + i) * 4 : 0), sz * q * (it === 'torch' ? 0.8 : 0.95), { ay: 0.72, r: live ? Math.sin(T * 9 + i) * 0.1 : (j - 1) * 0.08 }); });
+      const up = [...tab]; if (k && T - E.slam > 1.3 && !out && k.give?.[p.id] && !tab.includes(k.give[p.id])) up.push(k.give[p.id]);
+      up.forEach((it, j) => { const live = k && it === k.give?.[p.id]; const q = live ? back(seg(T - E.slam, 1.3 + i * 0.05, 1.65 + i * 0.05)) : 1; const sz = 74 * G.kk; pic(g, ITEM[it], x + (j - (up.length - 1) / 2) * sz * 1.05, y + 10 * G.kk - (live ? 6 + Math.sin(T * 8 + i) * 4 : 0), sz * q * (it === 'torch' ? 0.8 : 0.95), { ay: 0.72, r: live ? Math.sin(T * 9 + i) * 0.1 : (j - 1) * 0.08 }); });
     }
   }
   function tags(i, G) {
@@ -132,7 +132,7 @@ window.BCStage = (() => {
       const k = st(); const fr = A?.frozen?.[id] && A.at + A.frozen[id] > performance.now() && !A.done && !(st() && T - E.slam > 0.45); if (fr) return tag('FROZEN', ICE, INK);
       if (k && T - E.slam > 1.3) {
         if (k.stuck.includes(id)) return tag(k.step === 'alone' ? 'ALL ALONE!' : 'STUCK IN!', RED, CR, T - E.slam - 1.3, sz * 0.86);
-        if (k.auto?.[id]) return tag(k.auto[id] === 'gone' ? `NO ${k.k === 'torch' ? 'LIGHT' : k.k.toUpperCase()}` : 'NO MONEY', GREY, INK, T - E.slam - 1.3, sz * 0.8);
+        if (k.auto?.[id]) return tag(k.auto[id] === 'gone' ? 'NOTHING LEFT' : 'NO MONEY', GREY, INK, T - E.slam - 1.3, sz * 0.8);
         if (k.ask.includes(id)) { if (k.pick) { const a = T - (E.show || T) - 0.4 - k.ask.indexOf(id) * 0.55; if (a > 0) return tag(k.pick[id] === 'in' ? 'IN' : 'OUT', k.pick[id] === 'in' ? GRN : GREY, INK, a, sz * 1.15); return tag('...', CR, INK); } if (k.step === 'ask') return tag(k.done.includes(id) ? 'DECIDED' : 'IN OR OUT?', k.done.includes(id) ? CR : HZ, INK, 9, sz * 0.72); return 0; }
       }
       if (isOut(id)) return tag('OUT', GREY, INK); if (teamed && !A?.done && !(A?.team || []).includes(id) && ago(`bid:${id}`) > 1.05) return tag('TEAM', '#B79BFF', INK, 9, sz * 0.8);
@@ -201,6 +201,7 @@ window.BCStage = (() => {
     if (ph === 'INTRO') roofSign(a, 'BID-COIN!', `${num(S.rules.start)} EACH. ${S.rules.lockers} LOCKERS.`, { x: W0 * 0.24, sz: 96, y: 150, d: 0.2 });
     if (ph === 'LOCKER' && S.step !== 'deal' && lk) roofSign(a, `LOCKER ${String(lk.n).padStart(2, '0')}`, (lk.origin || '').toUpperCase(), { x: W0 * 0.24, sz: 96, max: 820, fill: lk.special === 'mega' ? '#FFD94A' : HZ });
     if (ph === 'LOCKER' && S.step === 'deal') { roofSign(ago('deal'), 'ONE CARD EACH', 'CHECK YOUR PHONE', { x: W0 * 0.24, sz: 74 }); }
+    if (ph === 'PEEK' && lk?.vault) { roofSign(a, 'REAL OR FAKE?', `${lk.vault.length} TREASURES. YOU KNOW ONE SECRET.`, { x: W0 * 0.3, sz: 62, sz2: 32, y: 92 }); clock(W0 * 0.64, 92 * U, 420); return 0; }
     if (ph === 'PEEK' && lk) { const my = lk.special === 'mystery'; roofSign(a, my ? 'NO PEEKING!' : 'PEEK ON YOUR PHONE', my ? 'IT IS A PURE GAMBLE' : `${lk.count} THINGS INSIDE. EVERYONE SEES SOMETHING DIFFERENT.`, { x: W0 * 0.235, sz: my ? 84 : 62, sz2: 33, max: 860 }); clock(W0 * 0.235, 300 * U, 560); cardCall('BLUE CARDS NOW!', 'blue', a); }
     if (ph === 'AUCTION') {
       const s = st(); if (s) { const q = T - E.slam; if (q < 1.25) { stamp(g, burstOf('SLAM!', 100, RED, CR), W0 * 0.565, 165 * U, { s: back(seg(q, 0.45, 0.6)) * U, r: -0.1 }); } else if (s.step !== 'alone') roofSign(q - 1.2, 'SID WANTS MORE!', `${NAMES[s.k]} ON THE TABLE. IN OR OUT?`, { x: W0 * 0.31, sz: 88, sz2: 45 });
@@ -265,6 +266,11 @@ window.BCStage = (() => {
     if (kind === 'lane' && ph === 'BACKROOM') { const k = { invite: 'sid-coat', bid: 'sid-cash', none: 'sid-shock', won: 'sid-point' }[S.step] || 'sid-coat'; const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0; if (['invite', 'bid', 'none', 'won'].includes(S.step)) pic(g, k, W0 * (S.step === 'invite' ? 0.5 : 0.8), G.by - 40 - talk - (1 - back(seg(ago('phase'), 0, 0.4))) * -500, 560 * U, { r: Math.sin(T * 1.5) * 0.012 }); }
     if (kind === 'lane' && ph === 'FINALE') { pic(g, 'crew-stand', W0 * 0.14, H + 30, 640, { r: Math.sin(T * 1.2) * 0.006 }); pic(g, S.x.settled ? 'sid-sack' : 'sid-point', W0 * 0.88, H + 30 - (sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0), 700, { f: !S.x.settled }); }
     if (ph === 'FINALE' && S.x.step === 'curse') pic(g, 'doll-grin', W0 * 0.89, H * 0.62 + Math.sin(T * 2) * 26, 520, { r: Math.sin(T * 1.3) * 0.08, ay: 0.5 });
+    // the vault: the Appraiser looks, thinks, and reacts
+    if (ph === 'REVEAL' && S.locker?.vault && ['check', 'stamp', 'back'].includes(S.step)) {
+      const sh = S.locker.shown || []; const it = sh[sh.length - 1]; const key = `${sh.length}|${S.step}`; if (E.appk !== key) { E.appk = key; E.app = T; } const q = ago('app'); const base = G.by + 58 * G.k - G.ch * 0.86; const k = S.step === 'stamp' && it ? (it.fake ? 'app-yuck' : 'app-joy') : 'app-look';
+      pic(g, k, W0 * 0.74 + (k === 'app-look' ? Math.sin(T * 2.2) * 16 : k === 'app-yuck' ? shk(T, T - q, 0.6, 14) : 0), base - (k === 'app-joy' ? Math.abs(Math.sin(q * 7)) * 50 : 0), 340 * U, { f: k !== 'app-joy' });
+    }
     if (ph === 'TUTORIAL' || ph === 'CAUTION') { const talk = hostSay() || sidSay() ? Math.abs(Math.sin(T * 13)) * 12 : 0; if (ph === 'CAUTION') pic(g, 'sid-cash', W0 * 0.87, H + 60 - talk, 760, {}); else pic(g, S.x.key === 'more' ? 'sid-point' : 'auc-right', W0 * 0.12, H + (S.x.key === 'more' ? 40 : 6) - talk - hop(ago('slide'), 0, 0.35, 40), S.x.key === 'more' ? 720 : 470, { f: false }); }
     if (row.show > 0.02) {
       const z2 = ph === 'REVEAL' || ph === 'AFTER' || ph === 'BACKROOM' ? endings(G) : null;

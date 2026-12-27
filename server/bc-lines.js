@@ -9,6 +9,8 @@ const SAY = {
   mega: '[excited] The final locker. The big one. A billionaire\'s private vault!',
   peek: ['Flashlights on! Check your phone.', "Take a peek. Keep a straight face.", 'Have a look inside. Tell nobody. Or lie!'],
   peekMystery: "No peeking at this one. Unless you've got X-Ray Specs.",
+  peekVault: 'Seven treasures. Some of them are fakes. You each know one secret.',
+  revealVault: 'Bring in the appraiser! Real, or fake?',
   open: ['Bidding is open!', 'Who wants it? Bidding is open!', 'Start your bidding!'],
   once: 'Going once!',
   twice: 'Going twice!',

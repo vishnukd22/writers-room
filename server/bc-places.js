@@ -31,24 +31,80 @@ const TAGS = {
   themepark: ['carousel', 'horse ride', 'kiddie', 'ufo', 'claw machine', 'arcade', 'pac-man', 'pinball', 'animatronic', 'gorilla', 'photo booth', 'popcorn', 'gumball', 'bouncy castle', 'ball pit', 'tube man', 'mechanical bull', 'zoltar', 'dalek', 'buzz lightyear', 'barbie', 'boba fett', 'jawa', 'he-man', 'transformers', 'castle grayskull', 'tamagotchi', 'furby', 'fidget', 'beyblade', 'nerf', 'big mouth', 'inflatable', 'traffic cone', 'supermarket trolley', 'spacesuit', 'lunar module', 'soyuz', 'concorde', 'moon rock', 'neon', 'disco ball', 'karaoke', 'clown', 'unicorn onesie', 'shutter shades', 'bum bag', 'tin toy robot', 'dirt bike', 'segway', 'hoverboard', 'slot machine', 'jukebox', 'cardboard cut-out', 'snow globe', 'maneki', 'garden gnome', 'astronaut ice cream', 'bigfoot', 'telephone box', 'sputnik', 'voyager', 'scalextric', 'go-kart'],
   museum: ['meteorite', 'dinosaur', 'tyrannosaurus', 'moon', 'mars', 'apollo', 'sputnik', 'nasa', 'voyager', 'soyuz', 'concorde', 'enigma', 'katana', 'manuscript', 'suit of armour', 'roman coins', 'ming', 'picasso', 'tiffany studios', 'fabergé', 'map of arabia', 'celestial globe', 'astrolabe', 'iron lung', 'stuffed owl', 'taxidermy', 'mummified', 'vase', 'jade', 'bronze falcon', 'statue', 'stained glass', 'gramophone', 'phonograph', 'cash register', 'apple ii', 'apple lisa', 'macintosh 128k', 'typewriter', 'gold bar', 'sovereign', 'khanjar', 'pearl', 'dhow', 'olympic torch', 'title fight', 'wimbledon', 'dalek', 'spacesuit', 'lunar module', 'diving helmet', 'sextant', 'compass', 'globe from', 'magic lantern', 'music box', 'skeleton', 'anatomy', 'telescope', 'fils coins', 'postcards', 'stamp album', 'tintin', 'shell petrol', 'telephone box', 'ostrich egg', 'nautilus', 'carousel', 'edison', 'portrait', 'radio', 'barometer', 'dolls\' house', 'steiff', 'rug', 'lalique', 'murano', 'calligraphy', 'silver dallah'],
   luxury: ['rolex', 'patek', 'audemars', 'cartier', 'hermès', 'birkin', 'chanel', 'louis vuitton', 'lamborghini', 'ferrari', 'five-digit', 'mustang', 'baccarat', 'chandelier', 'fabergé', 'picasso', 'ming', 'tiffany studios', 'steinway', 'wine fridge', 'sub-zero', 'la marzocco', 'jet ski', 'sea-doo', 'concorde', 'emerald', 'diamond', 'tiara', 'gold bar', 'sovereign', 'silver dallah', 'christofle', 'meissen', 'persian silk', 'egg chair', 'barcelona chair', 'montblanc', 'nakaya', 'share certificate', 'falconry', 'bronze falcon', 'big green egg', 'peloton', 'grand seiko', 'iwc', 'omega', 'casino', 'slot machine', 'mikimoto', 'lalique', 'murano', 'tabriz', 'qum', 'leica', 'hasselblad', 'nike mag', 'birkin', 'kelly', 'steamer trunk', 'yacht', 'jukebox', 'pinball', 'gold-plated copy', 'moon rock', 'meteorite', 'dinosaur', 'katana', 'enigma', 'canada goose', 'gucci', 'dior', 'burberry', 'smeg', 'aga range', 'thermomix', 'golf'],
+  // places with their own short lists
+  f1: ['formula 1', 'pirelli', 'bell star', 'tag heuer', 'daytona', 'iwc big', 'recaro', 'momo', 'brembo', 'ferrari', 'lamborghini v12', 'scalextric', 'hot wheels', 'racing', 'bbs', 'rays te37', 'nitrous', 'tamiya', 'fluffy dice', 'car cover', 'air fresheners', 'used tyres', 'engine oil', 'car batteries', 'speedmaster', 'trolley jack', 'snap-on', 'skyline', 'nsx', 'm3 (e30)', 'supra', 'bubble motorcycle'],
+  dive: ['scuba', 'goggles', 'gopro', 'life vests', 'sea-doo', 'jet ski', 'turtle', 'seamaster', 'submariner', 'siebe', 'surfboard', 'metal detector', 'nautilus', 'flamingo', 'pearling dhow', 'gulf pearl', 'roman coins', 'gold sovereign', 'ship compass', 'tow rope', 'old fish', 'crocs classic', 'ray-ban', 'hawaiian', 'g-shock', 'hurricane lamp', 'ship in a bottle', 'mikimoto', 'timex ironman', 'arb fridge', 'sextant', 'map of arabia'],
+  magic: ['magician', 'rubber chicken', 'bowler', 'crystal ball', 'zoltar', 'talking board', 'magic 8', 'ventriloquist', 'stuffed owl', 'mirror', 'magic lantern', 'escaped snakes', 'python', 'velvet painting', 'marching band jacket', 'corset', 'magic: the gathering', 'old keys', 'pocket watch', 'disco ball', 'anatomy', 'katana', 'suit of armour', 'theremin', 'follow you', 'blinks by itself', 'casino', 'wurlitzer', 'prop crown', 'slinky', 'steamer trunk', 'photo booth', 'music box', 'rubik', 'amulet', 'tambourine', 'clown dolls', 'ring box', 'nunchucks', 'slot machine', 'super 8', 'tiara with', 'gilt', 'top hat', 'dalek', 'gorilla'],
+  pawn: ['rolex', 'omega ', 'seiko', 'tissot', 'g-shock', 'gold bar', '22 karat', 'cubic', 'rolax', 'les paul', 'stratocaster', 'ibanez', 'drum kit', 'saxophone', 'canon ae-1', 'leica m3', 'hasselblad', 'sony a7', 'playstation 2', 'trinitron', 'snap-on', 'class ring', 'ring box', 'pocket watch', 'stamp album', 'coins', 'khanjar', 'cash register', 'number plate', 'cufflinks', 'diamond stud', 'opal', 'pandora', 'tag heuer', 'tudor', 'ducati', 'brass telescope', 'singer 201', 'jvc', 'discman', 'nokia', 'wedding dress', 'charizard', 'cartier', 'harmonica', 'swatch', 'old keys', 'laserjet', 'karaoke', 'guitar hero', 'blown speakers', 'razr', 'ipod', 'dead office', 'psp'],
+  // the billionaire's vault: famous, expensive, and worth faking
+  vault: ['hasselblad', 'leica m3', 'tag heuer', 'tudor', 'speedmaster', 'cartier', 'rolex', 'omega seamaster', 'grand seiko', 'iwc', 'audemars', 'patek', 'tabriz', 'lalique', 'blue and white vase', 'murano', 'tiffany studios', 'chanel', 'vuitton', 'hermès', 'dior saddle', "tintin", 'suit of armour', 'gulf pearl', 'gold bar', 'dinosaur egg', 'sovereign', 'baccarat', 'montblanc', 'diamond stud', 'emerald', 'mikimoto', 'street piece', 'soup can', 'picasso', 'persian silk', 'ming dynasty', 'jade figure', 'signed formula', 'beatles', 'stage-played', 'enigma', 'astrolabe', 'katana', 'manuscript', 'roman coins', 'fabergé', 'meissen', 'moon rock', 'soyuz', 'prop crown', 'tyrannosaurus', 'map of arabia', 'bronze falcon', 'meteorite', 'spacesuit glove', 'apollo', 'solid silver', '1920s', 'gold bangles', 'steiff', 'khanjar', 'wimbledon', 'cricket ball signed', 'christofle', 'violin', 'number plate'],
+  flat: ['karaoke', 'disco ball', 'lips-shaped', 'velvet sofa', 'waterbed', 'tiki', 'neon', 'lava', 'beaded', 'bean bag', 'gilt mirror', 'cocktail cabinet', 'globe drinks', 'nespresso', 'sub-zero', 'playstation 5', 'cartier', 'diamond stud', 'pandora', 'submariner', 'birkin', 'kelly', 'chanel', 'dior', 'gucci', 'cufflinks', 'sunglasses', 'nokia', 'razr', 'polaroid', 'ikea', 'fondue', 'hawaiian', 'tanning bed', 'clapper', 'onesie', 'barcelona', 'egg chair', 'timeshare', 'fake designer', 'dyson supersonic', 'blackberry', 'fur coats', 'smeg', 'gold bar', 'ring box', 'tiffany silver', 'emerald', 'moth-eaten fur', 'wedding dress'],
+};
+
+// Things that slip in because a word matches, but don't belong there.
+const NOT = {
+  school: ['neon bum', 'ball pit', 'gold-painted', 'dartboard', 'onesie'],
+  law: ['iomega', 'gucci', 'barbour'],
+  startup: ['casino', 'neon bum', 'camel', 'ninja', 'air fryer', 'ab roller', 'shake weight', '1998 invoices', 'sodastream'],
+  crypto: ['voyager', 'dyson', 'explorer'],
+  wedding: ["neon 'open'", 'tank louis', 'burberry', 'loafers', 'chanel', 'hermès', 'dior', 'tiffany studios', 'casino', 'neon bum', 'tulip', 'dhow', 'falcon', 'crystal ball', 'pandora'],
+  retro: ['blackberry', 'macintosh', 'ipod', 'tomtom', 'segway', 'fidget', 'taj mahal', '75192'],
+  desert: ['karaoke', 'calligraphy', 'jet ski', 'sea-doo', 'life vests', 'number plate', 'harley'],
+  heritage: ['number plate', 'fj60', 'flamingo', 'cubic', 'freezer', 'treadle'],
+  rock: ['school recorder', 'orchestral', 'casino', 'titanic', 'oud', 'violin', 'church organ', 'steinway', 'metronome', 'jawa', 'land rover', 'countertop'],
+  teacher: ['marshall', 'technics', 'boombox', 'tr-808', 'akai', 'minimoog', 'korg', 'guitar hero', 'mixtapes', 'jawa', 'stage-played', 'blown', 'jukebox', 'titanic', 'vox ac30', 'shure', 'best boss', 'les paul', 'stratocaster', 'ibanez', 'sg standard', 'blank cassettes', 'theremin'],
+  fitness: ['gopro', 'pw50', 'surfboard', 'callaway', 'taylormade', 'santa cruz', 'burton', 'scuba', 'dyson', 'mechanical bull', 'frisbee', 'golf gti'],
+  boxing: ['cricket', 'telstar', 'swatch', 'jukebox', 'casino', 'shin pads', 'goggles', 'dart', 'table tennis', 'harley', 'fluffy', 'neon bum', 'yeezy', 'gold-painted', 'camel', 'bubble', 'mechanical bull', 'speedo'],
+  hotel: ['neon bum', 'share certificate', 'shredder', 'lava', 'bean bag', 'dreamcatcher', 'elephant', 'casino', 'clapper', 'beaded'],
+  motor: ['arb fridge', 'pw50', 'toaster', 'life vests', 'jet ski', 'sea-doo', 'big trak', 'bmx', 'speedmaster', 'pepsi', 'sat nav'],
+  granny: ['ducati', 'harmonica', 'share certificate', 'khanjar', 'dhow', 'best boss', 'cufflinks', 'burberry', 'solid silver'],
+  film: ['casino', 'neon bum', 'camel'],
+  collector: ['flamingo', 'switch oled', 'jcm800', 'tiara with', 'playstation 5'],
+  influencer: ['tiffany studios', 'casino', 'dartboard', 'steam deck', 'switch oled', 'cufflinks', '1920s', 'segway'],
+  haunted: ['steinway', 'rhodes', 'treadmill', 'bull', 'tanning', 'multi-gym', 'barbie', 'olivetti', 'selectric', 'disco', 'car shell', 'durian', 'fridges'],
+  sea: ['texas', 'gopro', 'dallah', 'tr-808', 'ludwig', 'engine oil', 'ray-ban', 'bongo', 'friendship', 'nitrous', 'turkish', 'cuckoo', 'pepsi', 'daytona', 'explorer', 'jerry', 'meteorite', 'jet ski', 'sea-doo', 'surfboard', 'goggles', 'flamingo'],
+  gaming: ['karaoke', 'tv chef', 'dalek', 'transformers', 'falcon', 'taj mahal', 'barracuda', 'boba', 'casino', 'billy bass', 'neon bum', 'segway', 'hoverboard', 'clapper', 'disco', 'camel'],
+  kitchen: ['snow globe', 'barber', 'neon bum', 'old keys', 'churn', 'roomba', 'clapper', 'disco', 'camel', 'best boss', 'astronaut', 'karaoke', 'casino', 'beaded'],
+  circus: ['falconry', 'flamingo', 'slot machine', 'casino', 'dartboard', 'neon bum', 'onesie', 'traffic', 'tv chef', 'iron lung', 'pet rock', 'nunchucks', 'camel', 'theremin', 'countertop', '1920s', 'anatomy', 'church organ', 'crickets'],
+  themepark: ['furby', 'tamagotchi', 'transformers', 'grayskull', 'barbie', 'boba', 'pw50', 'nerf', 'buzz', 'scalextric', 'he-man', 'jawa', 'neon bum', 'onesie', 'shutter', 'billy bass', 'tv chef', 'telephone box', 'gnome', 'maneki', 'tin toy', 'karaoke', 'fidget', 'beyblade', 'velvet painting', 'casino', 'camel'],
+  museum: ['flamingo', 'jcm800', 'audemars', 'solid silver', 'boxing gloves', 'racket', 'gold bar', 'phone books'],
+  luxury: ['iomega', 'thermomix', 'golf gti', 'kit car', 'life vests', 'countertop', 'cubic'],
+  f1: ['toaster'], dive: ['daytona'], pawn: ['iomega', 'explorer'], magic: [], flat: ['neon bum', 'pepsi', "neon 'open'"],
+};
+// ...and a few that should be there and weren't.
+const ALSO = {
+  desert: ['ray-ban', 'tabriz', 'khanjar', 'escaped snakes', 'patrol', 'wrangler', 'very old fish'],
+  heritage: ["stranger's grandad", 'very old fish', 'moth-eaten'], circus: ['prop crown'], boxing: ['olympic torch'], school: ['live crickets'], collector: ['beanie baby', 'pet rock', 'furby', 'tamagotchi', 'hot wheels', 'swatch', 'rubik', 'pogs', 'game & watch', 'the gathering', 'tickle me', 'class ring', 'fils coins', 'postcards', 'scalextric', 'canon ae-1', 'swatch irony', 'magic 8', 'pocket watch', 'vinyl records', 'grayskull', 'optimus'],
+  luxury: ['snow globe', 'best boss', 'gold-plated casio', 'gold-painted', 'ring box', 'cufflinks', 'novelty ties', 'sunglasses', 'barbour', 'canada goose', 'globe drinks', 'dyson', 'celestron', 'taylormade', 'bisht', 'taxidermy', 'marble statue', 'waterbed', 'fur coats', 'speedo', 'fondue', "newton's cradle", 'dallah coffee pot', 'opal'],
+  sea: ['follow you', 'waterbed'], dive: ['engine oil'], retro: ['waterbed', 'clown dolls'], granny: ['baccarat', 'tiffany studios', 'sovereign', 'steinway'],
+  motor: ['cortina', 'corolla', 'lancer', 'civic'],
+};
+
+// The nasty surprise in a locker fits its story too.
+const DISASTER_PLACES = {
+  'dz-stolen-car': ['motor', 'f1', 'luxury', 'desert'], 'dz-stolen-bike': ['motor', 'f1', 'rock', 'pawn', 'desert', 'boxing'], 'dz-fake-rolex': ['crypto', 'pawn', 'flat', 'collector', 'influencer'],
+  'dz-toxic': ['motor', 'f1', 'sea', 'dive', 'themepark', 'desert'], 'dz-fake-phones': ['crypto', 'startup', 'gaming', 'retro', 'pawn', 'school'], 'dz-forged-art': ['museum', 'hotel', 'heritage', 'film', 'collector', 'haunted', 'granny'],
+  'dz-fake-perfume': ['wedding', 'influencer', 'flat', 'hotel'], 'dz-ivory': ['museum', 'heritage', 'collector', 'sea', 'granny'], 'dz-freezer': ['kitchen', 'sea', 'dive', 'haunted', 'hotel'],
+  'dz-strongbox': ['law', 'office', 'pawn', 'crypto', 'magic', 'circus', 'heritage', 'flat'], 'dz-audit': ['law', 'startup', 'kitchen', 'hotel', 'crypto', 'wedding', 'boxing', 'fitness', 'themepark', 'desert', 'circus', 'influencer', 'teacher'],
+  'dz-lawsuit': ['themepark', 'circus', 'film', 'fitness', 'boxing', 'rock', 'school', 'law', 'teacher', 'kitchen', 'startup', 'wedding', 'desert', 'gaming', 'magic', 'retro'],
 };
 
 // each locker story's places (pawn shops and secret flats can hold anything)
 const ORIGIN_PLACES = {
-  'A retired magician from Jumeirah': ['circus', 'haunted', 'film'],
-  'A crypto bro who left in a hurry': ['crypto', 'startup'],
+  'A retired magician from Jumeirah': ['magic'],
+  'A crypto bro who left in a hurry': ['crypto'],
   'A wedding planner in JLT': ['wedding'],
-  'A 90s kid who never grew up': ['retro', 'gaming'],
+  'A 90s kid who never grew up': ['retro'],
   'A desert safari company that went bust': ['desert'],
   "An old pearl merchant's family": ['heritage', 'sea'],
   'A rock band that never made it': ['rock'],
   'A personal trainer who gave up': ['fitness'],
   'A hotel that just renovated': ['hotel'],
-  'A Formula 1 superfan': ['motor'],
+  'A Formula 1 superfan': ['f1'],
   "Somebody's eccentric grandmother": ['granny'],
   'A film set that wrapped': ['film'],
   "A collector who 'knew a guy'": ['collector'],
-  'A pawn shop clearing its back room': [],
+  'A pawn shop clearing its back room': ['pawn'],
   'An influencer who moved to Bali': ['influencer'],
   'A villa in Al Barsha nobody will rent': ['haunted'],
   "A ship captain's sea chest": ['sea'],
@@ -61,26 +117,34 @@ const ORIGIN_PLACES = {
   "A museum's overflow storage": ['museum'],
   'A music teacher who retired': ['teacher'],
   'A boxing gym in Karama': ['boxing'],
-  "Someone's 'secret' second flat": [],
+  "Someone's 'secret' second flat": ['flat'],
   'An antique dealer who vanished': ['museum', 'heritage', 'granny'],
   'A theme park that shut down': ['themepark'],
   'A law firm that moved offices': ['law', 'office'],
-  'A diving school in Fujairah': ['sea'],
+  'A diving school in Fujairah': ['dive'],
   'A car showroom that went quiet': ['motor'],
-  "A billionaire's private vault": ['luxury', 'collector', 'museum'],
+  "A billionaire's private vault": ['vault'],
+  'A lock-up garage nobody has opened since 2009': ['motor'],
+  "A car collector's back garage": ['motor', 'f1'],
+  'A repair shop that never reopened': ['motor'],
+  "A racing team's old workshop": ['f1'],
 };
 
 const cache = new Map();
+const hit = (list, n) => !!list && list.some((b) => n.includes(b));
 function placesOf(item) {
   if (cache.has(item.id)) return cache.get(item.id);
   const n = String(item.name || '').toLowerCase();
   const out = new Set();
-  for (const [tag, bits] of Object.entries(TAGS)) if (bits.some((b) => n.includes(b))) out.add(tag);
+  for (const [tag, bits] of Object.entries(TAGS)) if (hit(bits, n)) out.add(tag);
   // a music shop item belongs to both kinds of musician
   if (item.cat === 'music') { out.add('rock'); out.add('teacher'); }
   if (item.cat === 'antiques') out.add('museum');
+  for (const [tag, bits] of Object.entries(NOT)) if (hit(bits, n)) out.delete(tag);
+  for (const [tag, bits] of Object.entries(ALSO)) if (hit(bits, n)) out.add(tag);
   cache.set(item.id, out); return out;
 }
 const fits = (item, places) => places && places.length > 0 && places.some((p) => placesOf(item).has(p));
+const disasterFits = (id, places) => (DISASTER_PLACES[id] || []).some((p) => places.includes(p));
 
-module.exports = { TAGS, ORIGIN_PLACES, placesOf, fits };
+module.exports = { TAGS, ORIGIN_PLACES, placesOf, fits, disasterFits };

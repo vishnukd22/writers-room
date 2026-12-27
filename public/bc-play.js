@@ -95,7 +95,9 @@
   }
   const placedHtml = (b) => `<div class="placed">${b === 'none' ? 'No bet this time.' : `You bet <b>${b === 'boom' ? 'BOOM' : 'BUST'}</b>.`}</div>`;
   const teamNames = (ids) => (ids || []).map((id) => esc(P_(id)?.name || '')).join(' + ');
-  const peekCard = (it) => it.dark ? `<div class="peek dk"><div class="ph">${pic(it)}</div><div><b>Something in the dark</b><p>Sid has your flashlight.</p></div></div>` : `<div class="peek ${it.xray ? 'xr' : ''}"><div class="ph">${pic(it)}</div><div><b>${esc(it.name)}</b><p>${esc(it.line || '')}</p>${it.sealed ? '<em class="sealed">Sealed: opened at the very end</em>' : ''}${it.xray ? '<em class="xr">X-Ray</em>' : ''}</div></div>`;
+  const secretCard = (it) => `<div class="secret ${it.secret}"><div class="ph">${pic(it)}<em>${it.secret === 'fake' ? 'FAKE' : 'REAL'}</em></div><p>The <b>${esc(it.name)}</b> is <b>${it.secret === 'fake' ? 'fake' : 'real'}</b>.</p>${it.secret === 'real' ? `<small>Worth ${num(it.worth)}</small>` : '<small>Worth almost nothing</small>'}</div>`;
+  const recapHtml = (l) => (l.length ? `<div class="recap">${l.map((it) => `<span class="${it.secret || ''}">${pic(it)}<i>${esc(it.name)}${it.secret ? `: ${it.secret === 'fake' ? 'FAKE' : 'REAL'}` : ''}</i></span>`).join('')}</div>` : '');
+  const peekCard = (it) => it.secret ? secretCard(it) : it.dark ? `<div class="peek dk"><div class="ph">${pic(it)}</div><div><b>Something in the dark</b><p>Sid has your flashlight.</p></div></div>` : `<div class="peek ${it.xray ? 'xr' : ''}"><div class="ph">${pic(it)}</div><div><b>${esc(it.name)}</b><p>${esc(it.line || '')}</p>${it.sealed ? '<em class="sealed">Sealed: opened at the very end</em>' : ''}${it.xray ? '<em class="xr">X-Ray</em>' : ''}</div></div>`;
 
   // ---------------------------------------------------------------- the paddle (the fast part)
   function takeAuc(a, fromState) {
@@ -108,14 +110,14 @@
   // Sid Wants More: everybody still in decides in secret, IN or OUT
   let said = null;
   function stakeHtml(a) {
-    const k = a.stake; const m = me(); const [thing, im, why] = THING[k.k]; const head = `<div class="skhead">Sid wants more!</div>${art(im, 'skitem')}`; const key = `${S.locker?.n}|${k.k}`;
-    if (k.step === 'slam') return `<div class="stake">${head}<p>Everyone's ${thing} goes on the table.</p></div>`;
+    const k = a.stake; const m = me(); const [thing, im, why] = THING[k.give?.[m.id] || k.k]; const other = k.give?.[m.id] && k.give[m.id] !== k.k; const head = `<div class="skhead">Sid wants more!</div>${art(im, 'skitem')}`; const key = `${S.locker?.n}|${k.k}`;
+    if (k.step === 'slam') return `<div class="stake">${head}<p>He wants something from everyone.</p></div>`;
     if (k.stuck.includes(m.id)) return `<div class="stake stuck">${head}<h2>You're stuck in!</h2><p>${k.step === 'alone' ? 'Everyone else ran. The locker is yours.' : `Your bid of ${num(a.price)} stands. If everyone else says OUT, you buy it.`}</p></div>`;
-    if (k.auto?.[m.id]) return `<div class="stake">${head}<h2>You're out</h2><p>${k.auto[m.id] === 'gone' ? `Sid already has your ${thing}. Buy it back between lockers.` : 'You cannot pay more than this.'}</p></div>`;
+    if (k.auto?.[m.id]) return `<div class="stake">${head}<h2>You're out</h2><p>${k.auto[m.id] === 'gone' ? 'You have nothing left to give Sid. Buy your things back between lockers.' : 'You have reached the most you can spend.'}</p></div>`;
     if (!k.ask.includes(m.id)) return `<div class="stake">${head}<h2>You're out of this one</h2><p>Watch the TV.</p></div>`;
     const v = k.pick ? k.pick[m.id] : said && said.key === key ? said.v : null;
     if (k.step !== 'ask' || k.done.includes(m.id)) return `<div class="stake">${head}<h2>${v === 'in' ? "You're IN" : v === 'out' ? "You're OUT" : 'Locked in'}</h2><p>${k.step === 'ask' ? 'Keep it secret.' : 'Watch the TV.'}</p></div>`;
-    return `<div class="stake">${head}<p>Bet your <b>${thing}</b> to stay in?<span class="secs" data-stk="${k.until || S.endsAt || 0}"></span></p>
+    return `<div class="stake">${head}<p>${other ? `He already has your ${THING[k.k][0]}. ` : ''}Bet your <b>${thing}</b> to stay in?<span class="secs" data-stk="${k.until || S.endsAt || 0}"></span></p>
       <button class="btn inbtn" data-a="stake" data-v="in">IN<small>Win: you keep it. Lose: Sid keeps it.<br>${why}.</small></button><button class="btn outbtn" data-a="stake" data-v="out">OUT<small>Your ${thing} is safe. No more bids.</small></button></div>`;
   }
   function paddle() {
@@ -216,19 +218,20 @@
         const mates = (dl.mates || []).map((mt) => `<button class="btn sm ${mt.invited ? 'ghost' : ''}" data-a="synInvite" data-id="${mt.id}" ${mt.invited ? 'disabled' : ''}>${mt.invited ? `Asked ${name(mt.id)}` : `Team up with ${name(mt.id)}`}</button>`).join('');
         deal = `<div class="deal" id="deal"><h3>Deal time</h3><p class="hint">You're in the bottom half. Pool your cash with another player for this locker. You split the cost and the profit.</p>${team}${inv}${mates ? `<div class="mates">${mates}</div>` : ''}</div>`;
       }
-      return [`peek${lk.n}`, `<h2 class="h">Your peek</h2><p class="lead">Keep a straight face. ${lk.count} things inside.</p><div id="peeks">${body}${tip}</div>${deal}<div id="pcards">${cardsRow(['xray', 'tip', 'plant'], 'blue')}</div>${shop()}
-        <div id="readybox"><button class="btn primary big" data-a="ready" ${m.ready ? 'disabled' : ''}>${m.ready ? 'Waiting for the others' : 'Seen it'}</button></div>${loanBox()}`];
+      const vlist = lk.vault ? `<h3 class="vh">Some of these are fakes</h3><ul class="found">${lk.vault.map((it) => `<li class="r-${it.top ? 'l' : 'r'}"><span class="t">${pic(it)}</span><b>${esc(it.name)}</b><em>${num(it.worth)}</em></li>`).join('')}</ul><p class="hint center">Prices if they are real. A fake is worth almost nothing.</p>` : '';
+      return [`peek${lk.n}`, `<h2 class="h">${lk.vault ? (m.peek?.length > 1 ? 'Your secrets' : 'Your secret') : 'Your peek'}</h2><p class="lead">${lk.vault ? 'Only you know this. Tell the truth, or lie.' : `Keep a straight face. ${lk.count} things inside.`}</p><div id="peeks">${body}${tip}</div>${deal}<div id="pcards">${cardsRow(['xray', 'tip', 'plant'], 'blue')}</div>${shop()}
+        <div id="readybox"><button class="btn primary big" data-a="ready" ${m.ready ? 'disabled' : ''}>${m.ready ? 'Waiting for the others' : 'Seen it'}</button></div>${vlist}${loanBox()}`];
     },
     AUCTION() {
       const m = me(); const lk = S.locker;
-      const recap = (m.peek || []).length ? `<div class="recap">${m.peek.map((it) => `<span>${pic(it)}<i>${esc(it.name)}</i></span>`).join('')}</div>` : '';
+      const recap = recapHtml(m.peek || []);
       return [`auc${lk.n}`, `<div id="paddle" class="paddlebox">${paddle()}</div><div id="acards">${AUC?.stake && !AUC.done ? '' : cardsRow(['freeze', 'phantom'], 'yellow')}</div>${loanBox()}${recap}${m.tip ? `<p class="hint center">Tip: ${aed(m.tip.lo)} to ${aed(m.tip.hi)}</p>` : ''}`];
     },
     BET() {
       const lk = S.locker; const m = me(); const x = S.x;
       if (S.step === 'none') return ['nobid', tv('No takers', 'Nobody bid. Watch what you missed.', 'auc-sweat')];
       const mine = lk.owner === m.id || !!x.myTeam;
-      const head = mine ? `<div class="bought"><h2 class="h">${x.myTeam ? 'Your team bought it!' : 'You bought it!'}</h2><p class="lead">${aed(lk.price)}. Fingers crossed.</p></div><p class="hint center">Everyone else is betting on whether you make money.</p>${(m.peek || []).length ? `<div class="recap">${m.peek.map((it) => `<span>${pic(it)}<i>${esc(it.name)}</i></span>`).join('')}</div>` : ''}` : lk.caught ? `<h2 class="h">${lk.caught.id === m.id ? 'You got caught!' : `${name(lk.caught.id)} got caught!`}</h2><p class="lead">${lk.caught.id === m.id ? `Nobody bid over your fake bid. Fined ${aed(lk.caught.fine)}.` : `They were faking bids for Shifty Sid. Nobody gets the locker.`} Will it boom anyway?</p>`
+      const head = mine ? `<div class="bought"><h2 class="h">${x.myTeam ? 'Your team bought it!' : 'You bought it!'}</h2><p class="lead">${aed(lk.price)}. Fingers crossed.</p></div><p class="hint center">Everyone else is betting on whether you make money.</p>${recapHtml(m.peek || [])}` : lk.caught ? `<h2 class="h">${lk.caught.id === m.id ? 'You got caught!' : `${name(lk.caught.id)} got caught!`}</h2><p class="lead">${lk.caught.id === m.id ? `Nobody bid over your fake bid. Fined ${aed(lk.caught.fine)}.` : `They were faking bids for Shifty Sid. Nobody gets the locker.`} Will it boom anyway?</p>`
         : `<h2 class="h">${lk.phantom ? 'The mystery bidder won it' : `${name(lk.owner)} bought it`}</h2><p class="lead">For ${aed(lk.price)}. Will they make money?</p>`;
       const bet = mine ? '' : m.bet ? placedHtml(m.bet) : x.canBet && x.betOpt ? betPicker(x.betOpt, '') : '<div class="placed">Not enough cash to bet.</div>';
       const steal = usable(['steal']).length ? cardsRow(['steal'], 'yellow', { steal: `<em>Costs ${num(x.stealPrice)}</em>` }) : '';
@@ -277,7 +280,7 @@
   };
   function revealPhone() {
     const lk = S.locker; const m = me(); const shown = lk.shown || [];
-    const list = shown.map((it) => `<li class="r-${it.rar}"><span class="t">${pic(it)}</span><b>${esc(it.name)}</b><em>${it.sealed ? '???' : aed(it.value)}</em></li>`).reverse().join('');
+    const list = shown.map((it) => `<li class="r-${it.rar}"><span class="t">${pic(it)}</span><b>${esc(it.name)}</b><em>${it.sealed || it.pending ? '???' : it.worth ? (it.fake ? 'FAKE' : aed(it.value)) : aed(it.value)}</em></li>`).reverse().join('');
     const mine = lk.owner === m.id;
     return [`rev${lk.n}`, `<h2 class="h">${mine ? 'Your locker!' : lk.owner ? `${name(lk.owner)}'s locker` : 'The locker'}</h2><p class="lead">Watch the TV. Here's what came out.</p><ul class="found" id="found">${list}</ul>`];
   }

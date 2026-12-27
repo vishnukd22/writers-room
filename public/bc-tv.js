@@ -74,10 +74,12 @@
   };
   const photo = (img) => (img ? (/^(https?:)?\//.test(img) ? img : `/assets/bc/items/${img}.webp`) : null);
   const pic = (it) => (photo(it.img) ? `<img src="${esc(photo(it.img))}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : `<div class="noph"><span>${CATS[it.cat] || '📦'}</span></div>`);
-  const tagFor = (it) => (it.sealed ? '<b>???</b><i>Sealed</i>' : `<b>${aed(it.value)}</b><i>${it.pct ? `${Math.round(it.pct * 100)}% of cash` : RAR[it.rar] || ''}${it.appraised ? ' x1.5' : ''}</i>`);
+  const tagFor = (it) => (it.pending ? `<b>???</b><i>Real: ${num(it.worth)}</i>` : it.worth ? `<b>${aed(it.value)}</b><i>${it.fake ? 'Fake' : 'Real'}</i>` : it.sealed ? '<b>???</b><i>Sealed</i>' : `<b>${aed(it.value)}</b><i>${it.pct ? `${Math.round(it.pct * 100)}% of cash` : RAR[it.rar] || ''}${it.appraised ? ' x1.5' : ''}</i>`);
   // every find sits in one row: the more there are, the smaller they get
   const wide = (n) => `${Math.min(13.4, (89 - n * 0.75) / Math.max(1, n)).toFixed(2)}rem`;
-  const itemCard = (it, i, cls = '') => `<div class="item r-${it.rar} ${it.back ? 'back' : ''} ${it.legend ? 'one' : ''} ${it.swapped ? 'swapped' : ''} ${cls}" style="--r:${rot(i)}deg;--i:${i}"><div class="ph">${pic(it)}</div><div class="nm">${esc(it.name)}</div><div class="tag">${tagFor(it)}</div>${it.legend ? '<em class="onebadge">One of a kind</em>' : ''}${it.was ? `<em class="wasbadge">Looked like: ${esc(it.was)}</em>` : ''}${it.swapped ? '<em class="stamp sw">Swapped</em>' : ''}</div>`;
+  const itemCard = (it, i, cls = '') => `<div class="item r-${it.rar} ${it.back ? 'back' : ''} ${it.legend ? 'one' : ''} ${it.swapped ? 'swapped' : ''} ${cls}" style="--r:${rot(i)}deg;--i:${i}"><div class="ph">${pic(it)}</div><div class="nm">${esc(it.name)}</div><div class="tag">${tagFor(it)}</div>${it.legend ? '<em class="onebadge">One of a kind</em>' : ''}${it.was ? `<em class="wasbadge">Looked like: ${esc(it.was)}</em>` : ''}${it.swapped ? '<em class="stamp sw">Swapped</em>' : it.worth && !it.pending ? `<em class="stamp ${it.fake ? 'fk' : 're'}">${it.fake ? 'Fake' : 'Real'}</em>` : ''}</div>`;
+  // the vault: small treasures in a row, the one being checked up close
+  const small = (it, cls = '') => `<div class="vs ${cls} ${it.pending || it.value == null ? '' : it.fake ? 'fake' : 'real'}"><img src="${esc(photo(it.img))}" alt=""><b>${it.value == null ? num(it.worth) : num(it.value)}</b></div>`;
   const ART = '/assets/bc/art/'; const cut = (k, cls = '') => `<img class="cut ${cls}" src="${ART}${k}.webp" alt="">`; const hero = (p, cls = '') => cut(`c${String(p.bust).padStart(2, '0')}`, `hero ${cls}`);
   const cardArt = (k) => (W.img(`bc-pc-${k}`) ? `<img class="full" src="${W.img(`bc-pc-${k}`)}" alt="${esc(CARD[k]?.[0] || '')}">` : `<div class="cemo">${CARD[k]?.[1] || '🃏'}</div>`);
 
@@ -113,7 +115,7 @@
       const L3 = S.lines || []; const IT = { torch: 'p-torch', wallet: 'p-wallet', van: 'p-keys' };
       if (k === 'peek') body = `<div class="tpeek">${[['strat-1979', 'You saw this'], ['film-prop-ring', 'Noor saw this'], ['rubber-chicken', 'Sam saw this']].map(([p, t], i) => `<div class="tphone" style="--r:${rot(i)}deg;--i:${i}"><img src="/assets/bc/items/${p}.webp" alt=""><b>${t}</b></div>`).join('')}</div><p class="tnote">Tell nobody. Or lie.</p>`;
       if (k === 'bid') body = `<div class="tut-bid"><div class="bigprice">${num(S.rules.start * 0.3)}</div><div class="incs">${S.rules.inc.map((n) => `<span>+${num(n)}</span>`).join('')}</div></div><p class="tnote">5 seconds with no bids and it is SOLD.</p>`;
-      if (k === 'more') body = `<div class="tmore">${L3.map((l, i) => `<div class="tl" style="--i:${i}">${cut(IT[l.k])}<b>${num(l.at)}</b><small>${{ torch: 'No light, no peek', wallet: 'Only 1 card', van: 'Pay 10% more' }[l.k]}</small></div>`).join('')}</div><p class="tnote">IN or OUT? Stay in and lose, and Sid keeps it. All out? The last bidder is stuck with the locker.</p>`;
+      if (k === 'more') body = `<div class="tmore">${L3.map((l, i) => `<div class="tl" style="--i:${i}">${cut(IT[l.k])}<b>${{ torch: 'Flashlight', wallet: 'Wallet', van: 'Van keys' }[l.k]}</b><small>${{ torch: 'Lost? You peek in the dark', wallet: 'Lost? Only 1 card', van: 'Lost? Pay 10% more' }[l.k]}</small></div>`).join('')}</div><p class="tnote">IN or OUT? Stay in and lose, and Sid keeps your thing. All out? The last bidder is stuck with the locker.</p>`;
       if (k === 'bet') body = '<div class="tut-bet"><div class="bb v-boom">BOOM<small>they make money</small></div><div class="bb v-bust">BUST<small>they lose money</small></div></div><p class="tnote">Bet on your phone.</p>';
       if (k === 'comeback') body = `<div class="tut-comeback"><div class="cb">${cut('p-cash')}<b>Team up</b><small>Two poor players, one big bid.</small></div><div class="cb">${cut('p-note')}<b>Sid lends</b><small>Bid past your cash. Pay back 50% more.</small></div><div class="cb">${cut('p-box')}<b>Secret sale</b><small>For the bottom half only.</small></div></div>`;
       if (k === 'cards') body = `<div class="tcols">${[['blue', 'While you peek', ['xray', 'tip', 'plant']], ['yellow', 'While you bid', ['freeze', 'phantom', 'steal']], ['red', 'After the door opens', ['tax', 'swap', 'appraise', 'curse']]].map(([c, t, l], i) => `<div class="tcol ${c}" style="--i:${i}"><div class="tfan">${l.slice(0, 3).map((x, n) => `<div class="pcard" style="--i:${n}">${cardArt(x)}</div>`).join('')}</div><b>${t}</b></div>`).join('')}</div><p class="tnote">One new card before every locker. Your phone lights up when a card can be used.</p>`;
@@ -121,7 +123,7 @@
       return `<div class="center tut"><div class="tprog">${prog}</div><h2 class="say">${esc(S.x.title || '')}</h2>${body}</div>`;
     },
     // the yard itself is all animation
-    LOCKER() { return ''; }, PEEK() { return ''; }, AUCTION() { return ''; }, TAKE() { return ''; }, BET() { return ''; }, RESULT() { return ''; },
+    LOCKER() { return ''; }, PEEK() { const v = S.locker?.vault; return v ? `<div class="vault">${v.map((it) => `<div class="vs named"><img src="${esc(photo(it.img))}" alt=""><i>${esc(it.name)}</i><b>${num(it.worth)}</b></div>`).join('')}</div>` : ''; }, AUCTION() { return ''; }, TAKE() { return ''; }, BET() { return ''; }, RESULT() { return ''; },
     REVEAL() { return revealHtml(); },
     BACKROOM() {
       const x = S.x.br || {}; const st = S.step;
@@ -172,6 +174,7 @@
     const backHint = st === 'back' && (!last || !last.back) ? '<div class="backhint">At the back...</div>' : '';
     const bets = betRow(lk.bets);
     
+    if (lk.vault && !after && !v) return `<div class="reveal"><div class="toprow">${meter}</div><div class="vault" id="vrow">${shown.slice(0, -1).map((it) => small(it)).join('')}</div>${last ? `<div class="vbig" id="vbig">${itemCard(last, 1, last.pending ? 'chk' : '')}</div>` : '<div class="vbig"></div>'}</div>`;
     const afterBar = after ? `<div class="afterbar"><b>Red cards now!</b>${timer()}</div>` : '';
     return `<div class="reveal"><div class="toprow">${meter}${afterBar}</div>${backHint}<div class="grid" style="--w:${wide(shown.length + (lk.plants || []).length)}" id="grid">${grid}${plants}</div>${spot}${bets}</div>`;
   }
@@ -191,7 +194,7 @@
   function render() {
     if (!S) return;
     document.body.dataset.phase = S.phase;
-    document.body.classList.toggle('yard', YARD.includes(S.phase)); mount(top, topBar());
+    document.body.classList.toggle('yard', YARD.includes(S.phase)); document.body.classList.toggle('vaultpeek', S.phase === 'PEEK' && !!S.locker?.vault); mount(top, topBar());
     const html = (R[S.phase] || (() => ''))();
     const key = `${S.phase}|${S.locker?.n || 0}|${S.phase === 'BET' || S.phase === 'BACKROOM' ? S.step : ''}|${S.phase === 'FINALE' ? `${S.x.step}${S.x.box?.name || ''}${S.x.who || ''}` : ''}|${S.phase === 'TUTORIAL' ? S.x.slide : ''}`;
     if (key !== lastKey) {

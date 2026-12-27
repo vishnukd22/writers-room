@@ -36,11 +36,17 @@ const MIN = 2; const MAX = 8;
 const START_CASH = 40000; const STAKE = 2000; const HAND = 3; const OPEN = 1000; const INC = [500, 1000, 5000]; const PHANTOM = 3000;
 // Sid Wants More: the higher the price, the more of your own things go on the table. Lose the locker and Sid keeps them.
 // at: the price where Sid stops the auction. buy: what he charges to give it back. inc: the raises allowed once that line is crossed.
+// what the Appraiser thinks of a fake
+const FAKES = ['A very good copy. Still a copy.', 'The label is spelled wrong.', 'Made last Tuesday.', 'It says "made in a garage" underneath.', 'The paint is still wet.', 'Real ones do not squeak.', 'Plastic. All of it.', 'Lovely. Worthless, but lovely.', 'There are nine more of these online.'];
 const LINES = [
-  { k: 'torch', name: 'flashlight', at: 15000, buy: 2000, inc: [1000, 2000, 5000] },
-  { k: 'wallet', name: 'wallet', at: 30000, buy: 4000, inc: [2000, 5000, 10000] },
-  { k: 'van', name: 'van', at: 50000, buy: 6000, inc: [5000, 10000, 20000] },
+  { k: 'torch', name: 'flashlight', buy: 2000 },
+  { k: 'wallet', name: 'wallet', buy: 4000 },
+  { k: 'van', name: 'van', buy: 6000 },
 ];
+// Sid turns up once per locker, at about the price this group usually pays, and again only if the price doubles.
+const SID_FIRST = 30000; const SID_MIN = 15000; const SID_MAX = 150000;
+// the smallest raises: before Sid, after Sid, and after his second visit
+const INC_BIG = [[1000, 2000, 5000], [2000, 5000, 10000], [5000, 10000, 20000]];
 const LINE = Object.fromEntries(LINES.map((l) => [l.k, l]));
 const HAND_POOR = 1; // no wallet: you can only hold one power card
 const DELIVERY = 0.1; // no van: 10% extra on every locker you win
@@ -233,7 +239,7 @@ class BidCoin {
     if (n < MIN) return { error: `BID-COIN! needs at least ${MIN} players${this.test ? '. Add some bots on the TV.' : ''}` };
     this.reset(); photos.scanLocal();
     this.players.forEach((p) => { Object.assign(p, this.fresh()); p.hand = [this.drawCard()]; });
-    this.buildLockers();
+    this.soldFor = []; this.buildLockers();
     const g = ++this.runId;
     this.startWatchdog(g);
     this.run(g).catch((e) => { if (!(e instanceof Cancelled)) { console.error('bc run error', e); this.setPhase('END', { step: 'ranks', ...this.ranking() }); } });
@@ -274,10 +280,10 @@ class BidCoin {
     for (const it of pool) { r -= w(it.value); if (r <= 0) { used.add(it.id); return it; } }
     return pool[0];
   }
-  makeDisaster(garage, used) {
-    let pool = C.DISASTERS.filter((d) => !used.has(d.id) && (!garage || d.garage !== false));
-    if (garage && Math.random() < 0.6) { const car = pool.filter((d) => d.garage); if (car.length) pool = car; }
-    if (!pool.length) pool = C.DISASTERS;
+  makeDisaster(garage, used, places = []) {
+    // the trouble fits the story: shark fins in a restaurant, a stolen motorbike in a garage
+    const themed = C.DISASTERS.filter((d) => PL.disasterFits(d.id, places) && (!garage || d.garage !== false));
+    let pool = themed.filter((d) => !used.has(d.id)); if (!pool.length) pool = themed.length ? themed : C.DISASTERS;
     const d = pick(pool); used.add(d.id);
     const look = C.BY_ID[pick(d.looks)] || C.BY_ID[d.looks[0]];
     const value = d.pct ? -10000 : -roundTo(d.cost * (0.9 + Math.random() * 0.2));
@@ -285,12 +291,18 @@ class BidCoin {
       look: { id: look.id, img: look.img || look.id, name: look.name, cat: look.cat, line: look.line, value: look.value } };
   }
   pickItem(rar, bias, used, places = []) {
+    // everything in a locker belongs to its story. If the theme runs out of one kind, the next closest kind steps in.
+    if (places.length) {
+      const near = { j: 'jdr', d: 'djr', r: 'rdlj', l: 'lrd', x: 'xj' }[rar] || rar;
+      for (const again of [false, true]) for (const r of near) {
+        const pool = C.ITEMS.filter((i) => i.rar === r && PL.fits(i, places) && (again || !used.has(i.id)));
+        if (pool.length) { const it = pick(pool); used.add(it.id); return it; }
+      }
+    }
     let pool = C.ITEMS.filter((i) => i.rar === rar && !used.has(i.id));
     if (!pool.length) pool = C.ITEMS.filter((i) => i.rar === rar);
-    // mostly things that belong in this kind of place; now and then something odd, for the story
-    const fit = places.length ? pool.filter((i) => PL.fits(i, places)) : [];
     const biased = pool.filter((i) => bias.includes(i.cat));
-    const it = fit.length && Math.random() < 0.85 ? pick(fit) : biased.length && Math.random() < 0.65 ? pick(biased) : pick(pool);
+    const it = biased.length && Math.random() < 0.65 ? pick(biased) : pick(pool);
     used.add(it.id); return it;
   }
   buildLockers() {
@@ -304,6 +316,7 @@ class BidCoin {
     for (let n = 1; n <= total; n++) {
       const special = n === total ? 'mega' : n === mysteryAt ? 'mystery' : n === garageAt ? 'garage' : null;
       const mega = special === 'mega'; const garage = special === 'garage';
+      if (mega) { this.lockers.push(this.makeVault(n, total, used)); continue; }
       const origin = mega ? { name: "A billionaire's private vault", bias: ['jewels', 'art', 'cars', 'antiques'] } : special === 'mystery' ? { name: 'Nobody knows', bias: [] } : garage ? pick(GARAGES) : origins[(n - 1) % origins.length];
       const gname = mega ? roll({ fair: 55, jackpot: 45 }) : roll(Object.fromEntries(Object.entries(GRADES).map(([k, v]) => [k, v.w])));
       const gr = GRADES[gname];
@@ -315,7 +328,7 @@ class BidCoin {
       for (let i = 0; i < count; i++) items.push(this.inst(this.pickItem(roll(mix), origin.bias, used, places), { mega }));
       // a sealed box swaps in for one of them, now and then
       if (Math.random() < (mega ? 0.6 : 0.28)) {
-        const box = pick(C.CONTAINERS); const inner = this.pickItem(roll({ d: 35, r: 33, l: 15, x: 17 }), [], used);
+        const box = pick(C.CONTAINERS); const inner = this.pickItem(roll({ d: 35, r: 33, l: 15, x: 17 }), [], used, places);
         items[Math.floor(Math.random() * items.length)] = { ...this.inst({ ...box, rar: 's', value: 0 }), img: box.id, sealed: true, inner: this.inst(inner, { mega }) };
       }
       // the thing at the back: a car in a garage (and sometimes in the mega locker)
@@ -324,7 +337,7 @@ class BidCoin {
       // a disaster, dressed up as something harmless
       if (Math.random() < DISASTER_CHANCE[special || 'normal']) {
         const spots2 = items.map((it, i) => i).filter((i) => !items[i].sealed && (!items[i].back || Math.random() < 0.25));
-        if (spots2.length) { const i = pick(spots2); const dz = this.makeDisaster(garage, used); if (items[i].back) dz.back = true; items[i] = dz; }
+        if (spots2.length) { const i = pick(spots2); const dz = this.makeDisaster(garage, used, places); if (items[i].back) dz.back = true; items[i] = dz; }
       }
       // one legend per locker at most (two in the vault): stacked legends made single lockers decide whole games
       const isLegend = (it) => (it.sealed ? it.inner?.rar === 'l' : it.rar === 'l');
@@ -343,16 +356,30 @@ class BidCoin {
     // and every photo in every locker gets looked up first
     photos.warm(this.lockers.flatMap((lk) => lk.items.flatMap((it) => [it.img, it.inner?.img])), true);
   }
+  // the last locker: seven treasures out in the open, some of them fakes. Everyone knows one secret.
+  makeVault(n, total, used) {
+    const ps = ['vault']; const real = 0.35 + Math.random() * 0.4; const items = [];
+    for (let i = 0; i < 7; i++) {
+      const top = i === 6; const it = this.inst(this.pickItem(top ? 'l' : 'r', [], used, ps), { mega: true, back: top, top });
+      it.worth = top ? it.value : roundTo(it.value * 1.45); it.fake = Math.random() > real; if (i === 5 && items.every((x) => x.fake === items[0].fake)) it.fake = !items[0].fake; it.value = it.fake ? pick([100, 150, 200, 250]) : it.worth;
+      it.kind = it.rar; if (it.fake) { it.rar = 'j'; it.line = pick(FAKES); }
+      items.push(it);
+    }
+    return { n, total, origin: "A billionaire's private vault", special: 'mega', vault: true, grade: 'vault', items, price: 0, owner: null, phantom: false, plants: [], bets: {}, shown: 0, stolen: null, effects: [], result: null };
+  }
   async makeLegends() {
     const want = 1 + (Math.random() < 0.5 ? 1 : 0);
-    const slots = shuffle(this.lockers.filter((l) => l.special !== 'mystery').map((l) => l.n)).slice(0, want);
+    const slots = shuffle(this.lockers.filter((l) => l.special !== 'mystery' && !l.vault).map((l) => l.n));
     let found = null;
     try { found = await timeout(ai.bcLegends?.(want, C.ITEMS.filter((i) => 'jdrl'.includes(i.rar)).map((i) => i.id)), 9000); } catch (e) { found = null; }
-    const pool = shuffle(C.LEGENDS);
-    slots.forEach((n, i) => {
+    // each one goes to a locker whose story it belongs to
+    const pool = [...(found || []), ...shuffle(C.LEGENDS)]; let placed = 0;
+    slots.forEach((n) => {
+      if (placed >= want) return;
       const lk = this.lockers[n - 1]; if (!lk || this.li >= n - 1) return; // too late for that one
-      const f = (found && found[i]) || pool[i];
-      const base = C.BY_ID[f.base] || C.BY_ID[pick(C.LEGENDS).base];
+      const places = PL.ORIGIN_PLACES[lk.origin] || []; const at = pool.findIndex((x) => x && C.BY_ID[x.base] && PL.fits(C.BY_ID[x.base], places)); if (at < 0) return;
+      const f = pool.splice(at, 1)[0]; placed++;
+      const base = C.BY_ID[f.base];
       const item = this.inst({ ...base, name: clip(f.name, 60), line: clip(f.line, 90), value: Math.max(15000, Math.min(55000, Number(f.value) || 35000)), rar: 'l', img: base.id }, { mega: lk.special === 'mega', back: true, legend: true });
       item.say = this.sayLineFor(item);
       const bi = lk.items.findIndex((x) => x.back); lk.items[bi] = item;
@@ -360,6 +387,7 @@ class BidCoin {
     });
   }
   sayLineFor(it) {
+    if (it.worth) return null; // the vault: the stamp does the talking
     if (it.legend) return fill(L.SAY.aiLegend, { item: it.name });
     if (it.sealed) return fill(L.SAY.sealed, { item: it.name });
     if (it.rar === 'l') return fill(pick(L.SAY.legend), { item: it.name });
@@ -466,7 +494,7 @@ class BidCoin {
     this.dealPeeks(lk);
     lk.synds = []; lk.inv = []; this.lowSet = this.lowerHalf();
     this.setPhase('PEEK', {}, T.peek);
-    this.sayOver(g, lk.special === 'mystery' ? L.SAY.peekMystery : pick(L.SAY.peek));
+    this.sayOver(g, lk.vault ? L.SAY.peekVault : lk.special === 'mystery' ? L.SAY.peekMystery : pick(L.SAY.peek));
     await this.wait(ms(T.peek), () => this.players.every((p) => p.ready || !p.connected)); this.guard(g);
     for (const pl of lk.plants) this.prefetch(fill(L.SAY.plant, { item: pl.item.name, name: this.nameOf(pl.by) }));
 
@@ -540,6 +568,7 @@ class BidCoin {
     const last = this.standings()[this.standings().length - 1];
     const order = shuffle(pool); let k = 0;
     if (lk.special === 'mystery') return;
+    if (lk.vault) { const all = shuffle(lk.items); shuffle(this.players).forEach((p, n) => { for (let i = 0; i < (p === last ? 2 : 1); i++) { const it = all[(n + i * this.players.length) % all.length]; if (!p.peek.some((x) => x.uid === it.uid)) p.peek.push({ uid: it.uid }); } if (p === last) this.note(p, "You're in last place, so you know two secrets.", 'good'); }); return; }
     for (const p of shuffle(this.players)) {
       const n = p === last && this.li > 0 ? 2 : 1;
       for (let i = 0; i < n; i++) { const it = order[k % order.length]; k++; if (!p.peek.some((x) => x.uid === it.uid)) p.peek.push({ uid: it.uid }); }
@@ -550,7 +579,7 @@ class BidCoin {
     }
   }
   // the next locker that can take a plant (the mystery locker has no peek)
-  plantTarget() { for (let i = this.li + 1; i < this.lockers.length; i++) if (this.lockers[i].special !== 'mystery') return this.lockers[i]; return null; }
+  plantTarget() { for (let i = this.li + 1; i < this.lockers.length; i++) if (this.lockers[i].special !== 'mystery' && !this.lockers[i].vault) return this.lockers[i]; return null; }
   peekPub(p) {
     const lk = this.lk; if (!lk) return [];
     const dark = !p.own.torch;
@@ -559,6 +588,7 @@ class BidCoin {
       if (dark && !pk.xray) { const t = pk.fake ? pk.item : lk.items.find((x) => x.uid === pk.uid); if (!t) return null; const l = t.look || t; return { uid: pk.uid, dark: true, name: 'Something in the dark', img: PH(l.img), cat: l.cat, line: '' }; }
       if (pk.fake) return { uid: pk.uid, name: pk.item.name, img: PH(pk.item.img), cat: pk.item.cat, line: pk.item.line };
       const it = lk.items.find((x) => x.uid === pk.uid); if (!it) return null;
+      if (it.worth) return { uid: it.uid, name: it.name, img: PH(it.img), cat: it.cat, line: '', worth: it.worth, secret: it.fake ? 'fake' : 'real', xray: !!pk.xray };
       if (it.look) return { uid: it.uid, name: it.look.name, img: PH(it.look.img), cat: it.look.cat, line: it.look.line, xray: !!pk.xray };
       return { uid: it.uid, name: it.name, img: PH(it.img), cat: it.cat, line: it.line, sealed: !!it.sealed, xray: !!pk.xray };
     }).filter(Boolean);
@@ -582,7 +612,7 @@ class BidCoin {
       sy.shares = Object.fromEntries(sy.members.map((id) => [id, sy.purse ? Math.max(0, this.P(id).cash) / sy.purse : 1 / sy.members.length]));
     }
     if ((lk.synds || []).length) this.later(g, 400, () => this.sayOver(g, fill(pick(L.SAY.synOpen), { names: lk.synds.map((sy) => sy.members.map((id) => this.nameOf(id)).join(' and ')).join(', and ') })));
-    const a = this.auc = { price: OPEN, leader: null, n: 0, calls: 0, start: Date.now(), last: Date.now(), hist: [], frozen: {}, phantomBy: null, done: false, seq: 0, level: 0, inn: new Set(this.players.map((p) => p.id)), table: {}, cross: false, hold: false, stake: null, alone: false,
+    const a = this.auc = { price: OPEN, leader: null, n: 0, calls: 0, start: Date.now(), last: Date.now(), hist: [], frozen: {}, phantomBy: null, done: false, seq: 0, level: 0, lines: this.sidLines(lk), inn: new Set(this.players.map((p) => p.id)), table: {}, cross: false, hold: false, stake: null, alone: false,
       crew: new Set(this.players.filter((p) => p.cash < CREW_LINE).map((p) => p.id)), shills: {}, mystery: null, commission: 0 };
     this.setPhase('AUCTION', {});
     this.sayOver(g, pick(L.SAY.open));
@@ -602,6 +632,7 @@ class BidCoin {
       break;
     }
     clearInterval(this.aucTick); this.aucTick = null; a.done = true;
+    if (a.n) this.soldFor.push(a.price); // Sid remembers what this group pays
     this.guard(g);
     this.blastAuc();
     if (a.leader) { this.setPhase('AUCTION', { step: 'sold' }); this.sfx('bc-gavel'); await this.say(g, L.SAY.sold, { maxWait: 300 }); }
@@ -615,25 +646,35 @@ class BidCoin {
   // ------------------------------------------------------------ SID WANTS MORE
   // The price crossed a line. Whoever crossed it is stuck in. Everyone else secretly chooses: put your thing on the table and
   // keep bidding, or get out. If nobody else is in, it is SOLD on the spot. The losers never see their things again.
-  incs() { const a = this.auc; return a && a.level ? LINES[a.level - 1].inc : INC; }
-  nextLine() { const a = this.auc; return a && a.level < LINES.length ? LINES[a.level] : null; }
+  incs() { const a = this.auc; if (!a || !a.level) return INC; return INC_BIG[Math.min(2, a.level - (a.lines[0].at < 40000 ? 1 : 0))]; }
+  nextLine() { const a = this.auc; return a && a.level < a.lines.length ? a.lines[a.level] : null; }
+  // where Sid stops this locker: the average of the last three prices (he starts at 30,000). The vault is worth more, so he waits longer.
+  // What he wants changes every locker: flashlights, wallets, van keys.
+  sidLines(lk) {
+    const last = [SID_FIRST, SID_FIRST, ...this.soldFor].slice(-3); const avg = last.reduce((t, x) => t + x, 0) / last.length;
+    const at = Math.max(SID_MIN, Math.min(SID_MAX, Math.round((avg * (lk.special === 'mega' ? 1.4 : 1)) / 5000) * 5000)); const n = Math.max(0, this.li);
+    return [{ at, k: LINES[n % LINES.length].k }, { at: at * 2, k: LINES[(n + 1) % LINES.length].k }];
+  }
+  // what this player would put on the table: the thing Sid asked for, or another one if he already has it
+  giveFor(p, k) { const free = LINES.map((l) => l.k).filter((x) => p.own[x] && !(this.auc?.table[p.id] || []).includes(x)); return free.includes(k) ? k : free[0] || null; }
   tablePub() {
     const a = this.auc; const nx = this.nextLine(); const st = a.stake;
-    return { level: a.level, inc: this.incs(), inn: [...a.inn], table: a.table, next: nx ? { k: nx.k, at: nx.at } : null, hold: a.hold, alone: a.alone,
-      stake: st ? { step: st.step, k: st.k, leader: st.leader, ask: st.ask, stuck: st.stuck, done: Object.keys(st.pick), pick: st.step === 'show' || st.step === 'alone' ? st.pick : null, auto: st.auto, until: st.until } : null };
+    return { level: a.level, inc: this.incs(), inn: [...a.inn], table: a.table, next: nx ? { k: nx.k, at: nx.at } : null, want: a.lines.map((l) => l.k), hold: a.hold, alone: a.alone,
+      stake: st ? { step: st.step, k: st.k, give: st.give, leader: st.leader, ask: st.ask, stuck: st.stuck, done: Object.keys(st.pick), pick: st.step === 'show' || st.step === 'alone' ? st.pick : null, auto: st.auto, until: st.until } : null };
   }
   unit(pid) { return this.synOf(pid)?.members || [pid]; }
   // can this player go past a line: they need the thing itself, and enough money for one more bid
-  canStake(p, line, price) { return p.connected !== false && p.own[line.k] && this.purse(p) >= price + line.inc[0]; }
+  canStake(p, line, price) { return p.connected !== false && !!this.giveFor(p, line.k) && this.purse(p) >= price + INC_BIG[0][0]; }
   async sidWantsMore(g, lk) {
-    const a = this.auc; const line = LINES[a.level]; const t0 = Date.now();
+    const a = this.auc; const line = a.lines[a.level]; const t0 = Date.now();
     a.cross = false; a.hold = true; a.calls = 0; this.cue = null;
     const stuck = a.leader && a.leader !== 'phantom' ? this.unit(a.leader) : [];
     const cand = this.players.filter((p) => a.inn.has(p.id) && !stuck.includes(p.id));
     const ask = cand.filter((p) => this.canStake(p, line, a.price)).map((p) => p.id);
-    // no flashlight, no wallet, no van, or no money: out without being asked
-    const auto = Object.fromEntries(cand.filter((p) => !ask.includes(p.id)).map((p) => [p.id, p.own[line.k] ? 'money' : 'gone']));
-    const st = a.stake = { step: 'slam', k: line.k, leader: a.leader, stuck, ask, auto, pick: {}, until: null };
+    // nothing left to give, or no money: out without being asked
+    const auto = Object.fromEntries(cand.filter((p) => !ask.includes(p.id)).map((p) => [p.id, this.giveFor(p, line.k) ? 'money' : 'gone']));
+    const give = Object.fromEntries([...stuck.filter((id) => id === a.leader), ...ask].map((id) => [id, this.giveFor(this.P(id), line.k)]));
+    const st = a.stake = { step: 'slam', k: line.k, give, leader: a.leader, stuck, ask, auto, pick: {}, until: null };
     this.setPhase('AUCTION', { step: 'slam' }); this.blastAuc(); this.sfx('bc-slam');
     await this.pause(g, T.slam);
     if (ask.length) {
@@ -648,7 +689,7 @@ class BidCoin {
     const leadP = a.leader && a.leader !== 'phantom' ? this.P(a.leader) : null;
     st.step = 'show'; this.setPhase('AUCTION', { step: 'show' }); this.blastAuc();
     await this.pause(g, 0.4 + ask.length * T.show + T.showEnd);
-    for (const p of [leadP, ...said.map((id) => this.P(id))]) if (p && p.own[line.k]) (a.table[p.id] ||= []).push(line.k);
+    for (const p of [leadP, ...said.map((id) => this.P(id))]) if (p && give[p.id] && p.own[give[p.id]]) (a.table[p.id] ||= []).push(give[p.id]);
     a.inn = inn; a.level++;
     const others = [...inn].filter((id) => !stuck.includes(id));
     if (!others.length) {
@@ -706,7 +747,7 @@ class BidCoin {
     if (price <= a.price) return { stale: true, error: `${a.leader === 'phantom' ? 'A mystery bidder' : this.nameOf(a.leader)} got there first`, auc: this.aucPub() };
     if (price > this.purse(me)) return { error: sy ? `Your team only has AED ${money(this.purse(me))}` : `Sid won't lend you more than AED ${money(SID_CAP)} in all` };
     const nl = this.nextLine();
-    if (nl && price >= nl.at && !me.own[nl.k]) return { error: `Sid has your ${nl.name}. You can't bid ${money(nl.at)} or more without it.` };
+    if (nl && price >= nl.at && !this.giveFor(me, nl.k)) return { error: `You have nothing left for Sid. You can't bid ${money(nl.at)} or more.` };
     if (!sy && price > Math.max(0, me.cash) && !me.sidSaid) { me.sidSaid = true; this.sayOver(this.runId, fill(pick(L.SAY.credit), { name: me.name }), { who: 'sid' }); }
     // a real bid over one of Sid's fake bids: the shill gets paid
     if (a.leader === 'phantom' && a.mystery?.shill && a.mystery.by !== me.id) {
@@ -786,12 +827,18 @@ class BidCoin {
     const order = [...shuffle(lk.items.filter((x) => !x.back)), ...lk.items.filter((x) => x.back)];
     lk.items = order; lk.shown = 0;
     this.setPhase('REVEAL', { step: 'open' });
-    await this.say(g, pick(L.SAY.reveal));
+    await this.say(g, lk.vault ? L.SAY.revealVault : pick(L.SAY.reveal));
     const quick = !lk.owner && !lk.phantom;
     for (let i = 0; i < order.length; i++) {
       const it = order[i];
       if (it.back) { this.d = { step: 'back' }; this.sync(); this.sfx('drumroll'); await this.say(g, L.SAY.back); }
-      lk.shown = i + 1; this.d = { step: it.back ? 'back' : 'item' }; this.sync();
+      lk.shown = i + 1;
+      if (it.worth) { // the Appraiser takes a long, slow look...
+        this.d = { step: 'check' }; this.sync(); if (!it.back) this.sfx('bc-look'); await this.pause(g, quick ? 0.7 : it.back ? 3 : 1.7);
+        it.checked = true; this.d = { step: 'stamp' }; this.sync(); this.sfx(it.fake ? 'bc-fake' : it.back ? 'bc-legend' : 'bc-cash');
+        await this.pause(g, quick ? 0.7 : it.back ? 2.6 : 1.3); continue;
+      }
+      this.d = { step: it.back ? 'back' : 'item' }; this.sync();
       this.sfx(it.sealed ? 'bc-lock' : it.rar === 'z' ? 'bc-bust' : it.rar === 'x' ? 'bc-curse' : it.rar === 'l' || it.rar === 'c' ? 'bc-legend' : it.rar === 'r' ? 'bc-cash' : 'bc-thud');
       if (it.say && (!quick || it.rar === 'l' || it.rar === 'z' || it.rar === 'c' || it.legend)) await this.say(g, it.say);
       else await this.pause(g, quick ? 0.7 : it.rar === 'r' ? 1.5 : 1.15);
@@ -888,7 +935,7 @@ class BidCoin {
         // baked into the next locker's peek from the start, in place of something real, and not always flashy
         const nx = this.plantTarget(); const real = new Set(nx.items.map((i) => i.id));
         const rar = roll({ d: 30, r: 42, l: 28 });
-        const fake = this.inst(pick(C.ITEMS.filter((i) => i.rar === rar && !real.has(i.id))), { mega: nx.special === 'mega' });
+        const fake = this.inst(this.pickItem(rar, [], real, PL.ORIGIN_PLACES[nx.origin] || []));
         nx.plants.push({ by: me.id, item: fake });
         this.note(me, `Planted. In locker ${nx.n}, everyone else will "see" a ${fake.name} that isn't there.`, 'good');
         break;
@@ -1181,7 +1228,9 @@ class BidCoin {
 
   // ------------------------------------------------------------ bots (test mode)
   botEstimate(b, lk) {
-    const mult = lk.special === 'mega' ? 1.6 : lk.special === 'garage' ? 1.5 : 1;
+    // the vault: about half of it is real, plus whatever this bot knows
+    if (lk.vault) { const know = Object.fromEntries(b.peek.map((pk) => [pk.uid, lk.items.find((x) => x.uid === pk.uid)?.fake])); const e = lk.items.reduce((t, it) => t + (know[it.uid] === true ? 0 : it.worth * (know[it.uid] === false ? 1 : 0.52)), 0); return Math.round((b.tip ? (b.tip.lo + b.tip.hi) / 2 : e) * (0.65 + Math.random() * 0.45)); }
+    const mult = lk.special === 'garage' ? 1.5 : 1;
     const seen = this.peekPub(b);
     const known = b.peek.map((pk) => { if (pk.fake) return pk.item.value; const it = lk.items.find((x) => x.uid === pk.uid); return it ? (it.look ? it.look.value : it.value) : 0; }).reduce((s, v) => s + Math.max(0, v), 0) + seen.filter((x) => x.sealed).length * 4000;
     let est = known + Math.max(0, lk.items.length - seen.length) * AVG_ITEM * mult;
@@ -1201,7 +1250,7 @@ class BidCoin {
       if (a.n > 0 && a.price < b.est * 0.5 && b.hand.some((c) => c.k === 'phantom') && Math.random() < 0.15) { this.playCard(b, 'phantom'); continue; }
       // Sid's crew: push the price up while a real bidder still looks keen
       if (this.canShill(b) && a.leader && a.price + PHANTOM < b.est * 0.8 && Math.random() < 0.3) { this.shill(b); continue; }
-      const nl = this.nextLine(); const lim = nl && !b.own[nl.k] ? Math.min(cap, nl.at - 1) : cap;
+      const nl = this.nextLine(); const lim = nl && !this.giveFor(b, nl.k) ? Math.min(cap, nl.at - 1) : cap;
       const fit = this.incs().filter((x) => a.price + x <= lim); if (!fit.length) continue;
       if (Math.random() < 0.35) continue; // hesitate
       const gap = lim - a.price; const inc = gap > fit[fit.length - 1] * 3 && Math.random() < 0.35 ? fit[fit.length - 1] : gap > 2500 && fit[1] ? fit[1] : fit[0];
@@ -1248,7 +1297,7 @@ class BidCoin {
   }
 
   // ------------------------------------------------------------ what each screen sees
-  itemPub(it) { return it ? { uid: it.uid, name: it.name, img: PH(it.img), credit: photos.creditFor(it.img), cat: it.cat, rar: it.sealed ? 's' : it.rar, value: it.sealed ? null : it.value, line: it.line, sealed: !!it.sealed, back: !!it.back, legend: !!it.legend, appraised: !!it.appraised, swapped: !!it.swapped, was: it.look ? it.look.name : null, pct: it.pct || 0 } : null; }
+  itemPub(it) { if (it && it.worth && !it.checked) return { uid: it.uid, name: it.name, img: PH(it.img), cat: it.cat, rar: 'q', value: null, worth: it.worth, pending: true, back: !!it.back, line: '' }; return it ? { worth: it.worth || 0, fake: !!it.fake, uid: it.uid, name: it.name, img: PH(it.img), credit: photos.creditFor(it.img), cat: it.cat, rar: it.sealed ? 's' : it.rar, value: it.sealed ? null : it.value, line: it.line, sealed: !!it.sealed, back: !!it.back, legend: !!it.legend, appraised: !!it.appraised, swapped: !!it.swapped, was: it.look ? it.look.name : null, pct: it.pct || 0 } : null; }
   lockerPub() {
     const lk = this.lk; if (!lk) return null;
     const out = { n: lk.n, total: lk.total, origin: lk.origin, special: lk.special, count: lk.items.length, owner: lk.owner, price: lk.price, phantom: lk.phantom, stolen: lk.stolen, result: lk.result, taken: lk.taken || [], alone: !!lk.alone, delivery: lk.delivery || 0, caught: lk.caught || null, betBy: this.phase === 'BET' ? Object.keys(lk.bets) : null };
@@ -1257,6 +1306,7 @@ class BidCoin {
       out.plants = lk.plants.slice(0, lk.plantShown || 0).map((p) => ({ by: p.by, item: { name: p.item.name, img: PH(p.item.img), cat: p.item.cat } }));
       out.verdict = lk.verdict || null; out.effects = lk.effects; out.projected = lk.owner ? this.projected(lk) : null;
     }
+    if (lk.vault) { out.vault = lk.items.map((it) => ({ uid: it.uid, name: it.name, img: PH(it.img), cat: it.cat, worth: it.worth, top: !!it.top })); }
     if (this.phase === 'BET') { out.betCount = Object.keys(lk.bets).length; out.betPot = Object.values(lk.bets).reduce((t, b) => t + (b.amt || 0), 0); }
     if (['REVEAL', 'AFTER', 'RESULT'].includes(this.phase)) out.bets = lk.betsSettled ? lk.bets : null;
     out.synds = (lk.synds || []).map((sy) => ({ members: sy.members, purse: sy.purse ?? null }));
@@ -1269,7 +1319,7 @@ class BidCoin {
       game: 'bc', phase: ph, step: d.step || null, code: this.code, endsAt: this.endsAt, now: Date.now(), vipId: this.vip()?.id, test: this.test,
       players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, bot: p.bot, cash: p.cash, debt: p.settled ? 0 : this.owe(p), red: p.cash < 0, understood: !!p.understood, own: p.own, dealt: ph === 'LOCKER' && d.step === 'deal' ? (p.newCard && p.newCard !== 'full') : undefined, cards: p.hand.length, cursed: p.cursed.length, sealed: p.sealed.length, ready: !!p.ready, bet: !!p.bet, passed: !!p.passed })),
       locker: this.lockerPub(), auc: ph === 'AUCTION' || ph === 'BET' ? this.aucPub() : null, splash: this.splash, toons: this.toons || [], fx: this.fx, x: {},
-      lines: LINES.map((l) => ({ k: l.k, name: l.name, at: l.at, buy: l.buy })), rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE, sidCap: SID_CAP, sidRate: SID_RATE },
+      lines: LINES.map((l) => ({ k: l.k, name: l.name, buy: l.buy })), rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE, sidCap: SID_CAP, sidRate: SID_RATE },
     };
     const x = v.x;
     if (!me) {

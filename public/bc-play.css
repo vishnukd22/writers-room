@@ -220,3 +220,8 @@ body::after { content: ""; position: fixed; inset: 0; background: url(/assets/bc
 #toasts { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); } .toast { border: 3px solid #0c141c; border-radius: 4px; }
 @media (max-width: 370px) { #hud { gap: .35rem; padding: .5rem 10px; } #hud .who b { max-width: 3.4rem; } #hud .money { font-size: .95rem; } }
 @media (max-height: 700px) { .bid { height: 4.4rem; } .cut.big { height: 8rem !important; } }
+
+/* the vault: your secret */
+.secret { background: var(--receipt); color: #0c141c; border: 3px solid #0c141c; padding: .8rem; display: grid; justify-items: center; gap: .3rem; margin-bottom: .7rem; } .secret .ph { position: relative; width: 11rem; height: 9.5rem; overflow: hidden; border: 3px solid #0c141c; } .secret .ph img { width: 100%; height: 100%; object-fit: cover; } .secret p { margin: .2rem 0 0; font-size: 1.25rem; text-align: center; } .secret small { font-weight: 700; font-size: 1rem; }
+.secret em { white-space: nowrap; width: max-content; max-width: none !important; line-height: 1.1; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) rotate(-12deg); font: 400 2.2rem var(--sign); background: rgba(246,241,228,.92); border: 5px solid; padding: 0 .6rem .15rem; animation: stampy .45s .5s cubic-bezier(.2,1.6,.4,1) both; } @keyframes stampy { from { scale: 3; opacity: 0; } } .secret.fake em { color: #D8232A; } .secret.real em { color: #0E7C4A; }
+.recap .fake { background: #A3262C; font-weight: 700; } .recap .real { background: #0E7C4A; font-weight: 700; } .vh { margin: .8rem 0 0; font-family: var(--sign); font-weight: 400; text-transform: uppercase; font-size: 1.15rem; color: var(--hazard); }
