@@ -17,7 +17,11 @@ permissions:
 jobs:
   photos:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,6 +33,9 @@ jobs:
         env:
           REDO: ${{ inputs.redo }}
           ALL: ${{ inputs.all }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 8
+          MINUTES: 25
         run: node scripts/fetch-bc-images.js
       - name: Save them to the repo
         run: |
@@ -36,4 +43,4 @@ jobs:
           git config user.email "bidcoin-photo-robot@users.noreply.github.com"
           git add public/assets/bc scripts
           git commit -m "BID-COIN! item photos from Wikimedia Commons" || echo "Nothing new to save"
-          git push
+          for i in 1 2 3 4 5 6 7 8 9 10; do git pull --rebase && git push && break; sleep $((RANDOM % 8 + 2)); done

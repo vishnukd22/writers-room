@@ -18,13 +18,15 @@ const NTD = require('../server/ntd-items').ITEMS; // Nothing to Declare shares t
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'public', 'assets', 'bc', 'items');
-const CREDITS = path.join(ROOT, 'public', 'assets', 'bc', 'credits.json');
+const SHARDS = Number(process.env.SHARDS || 1); const SHARD = Number(process.env.SHARD || 0); const TAG = SHARDS > 1 ? `.${SHARD}` : ''; // the work can be split over several machines
+const STOP_AT = Date.now() + Number(process.env.MINUTES || 40) * 60000; // stop in time to save what we have
+const CREDITS = path.join(ROOT, 'public', 'assets', 'bc', `credits${TAG}.json`);
 const OVERRIDES = path.join(ROOT, 'server', 'bc-photo-overrides.json');
 const WIKIDATA = process.env.WIKIDATA_API || 'https://www.wikidata.org/w/api.php';
 const COMMONS = process.env.COMMONS_API || 'https://commons.wikimedia.org/w/api.php';
 const UA = 'BID-COIN-party-game/1.0 (private party game; photo fetcher run from GitHub Actions)';
 const SIZE = 520;
-const CANDIDATES = path.join(ROOT, 'scripts', 'candidates.json'); const cands = {}; // other photos that would fit, for picking a better one by hand
+const CANDIDATES = path.join(ROOT, 'scripts', `candidates${TAG}.json`); const cands = {}; // other photos that would fit, for picking a better one by hand
 
 const BAD_TITLE = /\b(logo|map|diagram|icon|flag|coat of arms|chart|schematic|blueprint|patent|signature|screenshot|banknote|svg|clipart|clip art|drawing|sketch|illustration|engraving|cartoon|poster for)\b/i;
 const BAD_DESC = /\b(company|band|film|album|song|single by|television|tv series|organi[sz]ation|village|city|town|family name|given name|surname|disambiguation|human|footballer|actor|singer|rapper|club|magazine|video game|episode|novel|musical group|record label|software|website|fictional|game show|river|mountain|journal|newspaper|scholarly article|scientific article|airline|restaurant chain|football team|sports team|asteroid|genus|species of)\b/i;
@@ -98,7 +100,7 @@ async function find(item, override) {
   const redo = new Set(String(process.env.REDO || '').split(/[\s,]+/).filter(Boolean));
   const all = /^(1|true|yes)$/i.test(process.env.ALL || '');
   const list = [...ITEMS, ...CONTAINERS, ...NTD];
-  const todo = list.filter((it) => all || redo.has(it.id) || !fs.existsSync(path.join(OUT, `${it.id}.webp`)));
+  const todo = list.filter((it, i) => i % SHARDS === SHARD).filter((it) => all || redo.has(it.id) || !fs.existsSync(path.join(OUT, `${it.id}.webp`)));
   console.log(`BID-COIN! photos: ${list.length} items, fetching ${todo.length}`);
   const missed = [];
   const one = async (it) => {
@@ -114,7 +116,7 @@ async function find(item, override) {
     } catch (e) { missed.push(it.id); console.log(`  error  ${it.id}  ${e.message}`); }
     await sleep(150);
   };
-  const line = [...todo]; await Promise.all([1, 2, 3, 4].map(async () => { while (line.length) await one(line.shift()); }));
+  const line = [...todo]; await Promise.all([1, 2].map(async () => { while (line.length && Date.now() < STOP_AT) await one(line.shift()); }));
   if (Object.keys(cands).length) fs.writeFileSync(CANDIDATES, `${JSON.stringify(cands)}\n`);
   const ordered = Object.fromEntries(Object.keys(credits).sort().map((k) => [k, credits[k]]));
   fs.writeFileSync(CREDITS, `${JSON.stringify(ordered, null, 1)}\n`);
