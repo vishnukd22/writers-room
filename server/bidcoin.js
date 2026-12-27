@@ -34,9 +34,19 @@ const BOT_NAMES = ['Ahmed', 'Bella', 'Carlos', 'Dina', 'Erik', 'Fatima', 'Gopal'
 const MIN = 2; const MAX = 8;
 // real-world prices: AED 40,000 each, bids in 500s, 1,000s and 5,000s
 const START_CASH = 40000; const STAKE = 2000; const HAND = 3; const OPEN = 1000; const INC = [500, 1000, 5000]; const PHANTOM = 3000;
+// Sid Wants More: the higher the price, the more of your own things go on the table. Lose the locker and Sid keeps them.
+// at: the price where Sid stops the auction. buy: what he charges to give it back. inc: the raises allowed once that line is crossed.
+const LINES = [
+  { k: 'torch', name: 'flashlight', at: 15000, buy: 2000, inc: [1000, 2000, 5000] },
+  { k: 'wallet', name: 'wallet', at: 30000, buy: 4000, inc: [2000, 5000, 10000] },
+  { k: 'van', name: 'van', at: 50000, buy: 6000, inc: [5000, 10000, 20000] },
+];
+const LINE = Object.fromEntries(LINES.map((l) => [l.k, l]));
+const HAND_POOR = 1; // no wallet: you can only hold one power card
+const DELIVERY = 0.1; // no van: 10% extra on every locker you win
 const LOCKERS = () => Math.max(2, Math.min(10, Number(process.env.BC_LOCKERS || 8)));
 // seconds. Idle times count from the last bid: going once, going twice, sold.
-const T = { peek: 20, bet: 12, after: 8, result: 4, brInvite: 2, brBid: 18, brItem: 0.9, idle: [2, 3.6, 5.2], opening: [7, 8.6, 10.2], freeze: 10, late: 40, lateIdle: [1.6, 2.8, 4] };
+const T = { peek: 20, bet: 12, after: 8, result: 4, brInvite: 2, brBid: 18, brItem: 0.9, idle: [2, 3.6, 5.2], opening: [7, 8.6, 10.2], freeze: 10, slam: 2.3, stake: 8, show: 0.55, showEnd: 1.3, alone: 2.4, take: 5.2, deal: 3.4, toon: 3.1, late: 40, lateIdle: [1.6, 2.8, 4] };
 
 // Side bets: everyone but the buyer bets on Boom or Bust. The bottom half can bet anything, up to all in.
 // The top half is capped (25% of cash, never more than 10,000), so the leader can't farm it.
@@ -54,22 +64,22 @@ const LOAN_RATE = 1.6; const LOAN_MIN = 10000; const LOAN_MAX = 60000; // the ol
 // At the end you pay back what you borrowed plus 50%, and your final cash can go below zero.
 const SID_CAP = 150000; const SID_RATE = 1.5;
 
+// Every card belongs to one moment, and every moment has one colour: blue while you peek, yellow while you bid (and right
+// after SOLD), red once the locker is open. A Lock does its job by itself.
 const CARDS = {
-  xray: { name: 'X-Ray Specs', when: 'peek', text: 'See three more things in this locker.' },
-  tip: { name: 'Insider Tip', when: 'peek', text: 'Find out roughly what this locker is worth.' },
-  plant: { name: 'The Plant', when: 'peek', text: "Next locker, one thing in everyone else's peek is a fake. Exposed at its reveal." },
-  freeze: { name: 'Freeze', when: 'auction', text: 'Lock one rival out of bidding for 10 seconds.', target: true },
-  phantom: { name: 'Phantom Bidder', when: 'auction', text: 'A mystery bid of +3,000. If it wins, nobody gets the locker.' },
-  steal: { name: 'Steal', when: 'bet', text: 'After SOLD, take the locker for the price plus 50%.' },
-  tax: { name: 'Tax Man', when: 'after', text: "Take 15% of this locker's profit." },
-  swap: { name: 'Swap Meet', when: 'after', text: "Swap your cheapest find for this locker's second-best one." },
-  appraise: { name: 'Appraiser', when: 'after', text: 'Your locker only: its best find is worth 50% more.' },
-  curse: { name: 'Pass the Curse', when: 'after', text: 'Give your worst cursed thing to a rival.', target: true },
-  lock: { name: 'Lock', when: 'held', text: 'Block a Steal, Tax, Swap, Curse or Freeze aimed at you.' },
+  xray: { name: 'X-Ray Specs', col: 'blue', text: 'See three more things in this locker.' },
+  tip: { name: 'Insider Tip', col: 'blue', text: 'Find out roughly what this locker is worth.' },
+  plant: { name: 'The Plant', col: 'blue', text: 'Next locker, your rivals see something that is not really there.' },
+  freeze: { name: 'Freeze', col: 'yellow', text: "Freeze one rival. They can't bid for 10 seconds.", target: true },
+  phantom: { name: 'Phantom Bidder', col: 'yellow', text: 'A ghost bids 3,000 more. If nobody beats it, nobody gets the locker.' },
+  steal: { name: 'Steal', col: 'yellow', text: 'Right after SOLD, take the locker for the price plus 50%.' },
+  tax: { name: 'Tax Man', col: 'red', text: "Take 15% of this locker's profit." },
+  swap: { name: 'Swap Meet', col: 'red', text: "Swap your cheapest find for this locker's second-best one." },
+  appraise: { name: 'Appraiser', col: 'red', text: 'Your locker only: its best find is worth 50% more.' },
+  curse: { name: 'Pass the Curse', col: 'red', text: 'Give your worst cursed thing to a rival.', target: true },
+  lock: { name: 'Lock', col: 'lock', text: 'Works by itself. It blocks the next card a rival plays on you.' },
 };
 const CARD_WEIGHT = { xray: 10, tip: 10, plant: 9, freeze: 10, phantom: 8, steal: 8, tax: 9, swap: 8, appraise: 7, curse: 6, lock: 8 };
-// the cards a Lock can stop, and how long the target has to stop them (seconds)
-const LOCKABLE = ['steal', 'tax', 'swap', 'curse', 'freeze']; const LOCK_WINDOW = 5;
 const STEAL_MARKUP = 1.5; const TAX_CUT = 0.15; const APPRAISE = 1.5;
 // disasters: about one locker in four hides one behind something innocent. Garages and the mega locker are riskier.
 const DISASTER_CHANCE = { normal: 0.22, mystery: 0.25, garage: 0.35, mega: 0.45 };
@@ -110,7 +120,7 @@ class BidCoin {
     const SID = new Set(['brIntro', 'brInvite', 'brNoBids', 'brWon', 'crewJoin', 'caught', 'loan', 'repoIntro', 'repoPaid', 'repoTaken', 'caution', 'credit']);
     for (const [k, t] of Object.entries(L.SAY)) for (const x of [].concat(t)) if (!x.includes('{')) this.prefetch(x, false, SID.has(k) ? 'sid' : null);
   }
-  reset() { this.br = null; this.lowSet = null; this.crewTold = false; Object.assign(this, { lockers: [], li: -1, lk: null, auc: null, log: [], legends: [], atk: [] }); }
+  reset() { this.br = null; this.lowSet = null; this.crewTold = false; Object.assign(this, { lockers: [], li: -1, lk: null, auc: null, log: [], legends: [], toonUntil: 0 }); }
 
   // ------------------------------------------------------------ plumbing (same as the other games)
   P(id) { return this.players.find((p) => p.id === id); }
@@ -145,7 +155,14 @@ class BidCoin {
   wake(reason) { if (this.waiter) this.waiter.resolve(reason); }
   skip(byId) { if (byId && byId !== this.vip()?.id) return; if (this.phase === 'LOBBY' || this.phase === 'END') return; this.cue = null; this.wake('skip'); }
   pause(g, s) { return this.wait(ms(s)).then(() => this.guard(g)); }
-  splashOut(k, by, extra = {}) { this.splashSeq++; this.splash = { id: this.splashSeq, k, name: CARDS[k]?.name || k, by, ...extra }; this.sfx(`bc-${k}`); }
+  // a card was played: the TV acts it out. full: a whole cartoon, so the game waits for it before moving on
+  splashOut(k, by, extra = {}, full = false) {
+    this.splashSeq++; this.splash = { id: this.splashSeq, k, name: CARDS[k]?.name || k, by, ...extra };
+    this.toons = [...(this.toons || []), this.splash].slice(-8);
+    if (full) this.toonUntil = Math.max(Date.now(), this.toonUntil || 0) + ms(T.toon);
+    this.sync();
+  }
+  async toonsDone(g) { while ((this.toonUntil || 0) > Date.now()) { await this.wait(Math.min(400, this.toonUntil - Date.now())); this.guard(g); } }
 
   // ------------------------------------------------------------ the Auctioneer
   // the auctioneer uses ElevenLabs' quick model, so lines are ready in about a second
@@ -191,7 +208,7 @@ class BidCoin {
     const free = this.busts.filter((b) => !this.players.some((x) => x.bust === b));
     return { id: uid(), token: uid(), name, color: COLORS.find((c) => !used.has(c)) || pick(COLORS), connected: true, bot, bust: free.length ? pick(free) : pick(this.busts), notes: [], noteSeq: 0, ...this.fresh() };
   }
-  fresh() { return { cash: START_CASH, loan: null, debt: 0, sidSaid: false, understood: false, settled: false, crewed: false, commission: 0, caughtN: 0, freeLock: true, hand: [], shelf: [], cursed: [], sealed: [], peek: [], tip: null, bids: 0, played: 0, wins: 0, ready: false, est: 0, nextBot: 0 }; }
+  fresh() { return { cash: START_CASH, loan: null, debt: 0, sidSaid: false, understood: false, settled: false, crewed: false, commission: 0, caughtN: 0, own: { torch: true, wallet: true, van: true }, lostN: 0, newCard: null, hand: [], shelf: [], cursed: [], sealed: [], peek: [], tip: null, bids: 0, played: 0, wins: 0, ready: false, est: 0, nextBot: 0 }; }
   // bots: from the TV in test mode, or from the first player's phone in any game (to make up the numbers)
   addBot(fromVip = false) {
     if ((!this.test && !fromVip) || this.phase !== 'LOBBY' || this.players.length >= MAX) return { error: 'No room for more bots' };
@@ -215,7 +232,7 @@ class BidCoin {
     const n = this.players.length;
     if (n < MIN) return { error: `BID-COIN! needs at least ${MIN} players${this.test ? '. Add some bots on the TV.' : ''}` };
     this.reset(); photos.scanLocal();
-    this.players.forEach((p) => { Object.assign(p, this.fresh()); p.hand = [this.drawCard(), this.drawCard()]; });
+    this.players.forEach((p) => { Object.assign(p, this.fresh()); p.hand = [this.drawCard()]; });
     this.buildLockers();
     const g = ++this.runId;
     this.startWatchdog(g);
@@ -231,10 +248,16 @@ class BidCoin {
 
   // ------------------------------------------------------------ cards
   drawCard() { return { id: uid(), k: roll(CARD_WEIGHT) }; }
-  giveCard(p, why) {
-    if (!p || p.hand.length >= HAND) return false;
-    const c = this.drawCard(); p.hand.push(c);
-    this.note(p, `New power card: ${CARDS[c.k].name}${why ? ` (${why})` : ''}`, 'good'); return true;
+  handLimit(p) { return p.own.wallet ? HAND : HAND_POOR; }
+  // before every locker, Sid throws everyone one card. That's the only way to get them.
+  dealCards() {
+    for (const p of this.players) {
+      p.newCard = null; if (p.hand.length >= this.handLimit(p)) { p.newCard = 'full'; continue; }
+      // early on, not two of the same
+      let c = this.drawCard(); for (let i = 0; i < 4 && p.hand.some((h) => h.k === c.k); i++) c = this.drawCard();
+      if (this.li === this.lockers.length - 1 && c.k === 'plant') c = { ...c, k: 'tip' }; // nothing left to plant in
+      p.hand.push(c); p.newCard = c.k;
+    }
   }
   takeCard(p, k) { const i = p.hand.findIndex((c) => c.k === k); if (i < 0) return false; p.hand.splice(i, 1); p.played++; return true; }
 
@@ -383,9 +406,9 @@ class BidCoin {
   // after a pause, every deadline moves forward by the time spent paused
   shiftClock(dt) {
     const a = this.auc;
-    if (a) { a.start += dt; a.last += dt; for (const id of Object.keys(a.frozen)) a.frozen[id] += dt; }
+    if (a) { a.start += dt; a.last += dt; for (const id of Object.keys(a.frozen)) a.frozen[id] += dt; if (a.stake?.until) a.stake.until += dt; }
     for (const p of this.players) if (p.nextBot) p.nextBot += dt;
-    for (const at of this.atk || []) at.until += dt;
+    if (this.toonUntil) this.toonUntil += dt;
   }
   // a safety net: if nothing has moved for two minutes, nudge the game on
   startWatchdog(g) {
@@ -430,11 +453,14 @@ class BidCoin {
 
   async locker(g, lk) {
     this.lk = lk; this.auc = null; this.splash = null;
-    this.players.forEach((p) => { p.peek = []; p.tip = null; p.ready = false; p.bet = null; p.passed = false; });
+    this.players.forEach((p) => { p.peek = []; p.tip = null; p.ready = false; p.bet = null; p.passed = false; p.newCard = null; });
     // 1. the door rolls up
     this.setPhase('LOCKER', {}); this.sfx('bc-door');
     await this.say(g, lk.introLine);
     await this.recruit(g);
+    // everyone gets one power card
+    this.dealCards(); this.setPhase('LOCKER', { step: 'deal' }); this.sfx('bc-cards');
+    await this.pause(g, T.deal);
 
     // 2. the peek: everyone sees something different
     this.dealPeeks(lk);
@@ -446,11 +472,14 @@ class BidCoin {
 
     // 3. the auction
     await this.auction(g, lk);
+    this.settleTable(lk);
 
     // 4. sold: who got it?
     const a = this.auc;
     if (a.leader && a.leader !== 'phantom') {
       lk.owner = a.leader; lk.price = a.price; const sy = this.synOf(a.leader);
+      // no van? the delivery man wants 10% on top
+      const who = this.P(lk.owner); if (!sy && !who.own.van) { lk.delivery = roundTo(a.price * DELIVERY); lk.price += lk.delivery; this.note(who, `No van! Delivery costs you AED ${money(lk.delivery)}.`, 'bad'); }
       if (sy) {
         // each partner pays their share of the price; the last one covers the rounding
         lk.syn = sy; let left = lk.price;
@@ -464,6 +493,8 @@ class BidCoin {
       if (sh) { const fine = Math.min(CAUGHT_FINE, Math.max(0, sh.cash)); sh.cash -= fine; sh.caughtN++; lk.caught = { id: sh.id, fine }; }
     }
     lk.commission = a.commission || 0;
+    // Sid walks off with everything the losers put on the table
+    if (lk.taken.length) { this.setPhase('TAKE', { taken: lk.taken }); await this.pause(g, T.take); }
     if (!a.leader) {
       this.setPhase('BET', { step: 'none' });
       await this.say(g, L.SAY.noTakers);
@@ -477,10 +508,9 @@ class BidCoin {
       } else if (lk.phantom) await this.say(g, L.SAY.phantomWins);
       else this.sayOver(g, fill(pick(L.SAY.soldTo), { name: lk.syn ? `team ${lk.syn.members.map((id) => this.nameOf(id)).join(' and ')}` : this.nameOf(lk.owner), price: money(lk.price) }));
       this.prefetchVerdict(lk);
-      await this.wait(ms(T.bet), () => !this.atk.length && this.players.every((p) => p.bet || this.isOwner(p.id, lk) || !p.connected || p.cash < BET_AMTS[0])); this.guard(g);
-      await this.settleAttacks(g);
+      await this.wait(ms(T.bet), () => this.players.every((p) => p.bet || this.isOwner(p.id, lk) || !p.connected || p.cash < BET_AMTS[0])); this.guard(g);
+      await this.toonsDone(g);
     }
-    if (lk.owner) this.giveCard(this.P(lk.owner), 'you won a locker');
 
     // 5. the reveal
     await this.reveal(g, lk);
@@ -490,15 +520,17 @@ class BidCoin {
       this.players.forEach((p) => { p.passed = false; });
       this.setPhase('AFTER', {}, T.after);
       this.sayOver(g, L.SAY.after);
-      await this.wait(ms(T.after), () => !this.atk.length && this.afterCards(lk).length === 0); this.guard(g);
-      await this.settleAttacks(g);
+      await this.wait(ms(T.after), () => this.afterCards(lk).length === 0); this.guard(g);
+      await this.toonsDone(g);
     }
 
     // 7. pay out and show the money
     this.payout(lk);
-    this.setPhase('RESULT', {});
+    // the scoreboard, and Sid's pawn shop for anyone who lost something
+    const shop = this.li < this.lockers.length - 1 && this.players.some((p) => !p.bot && p.connected && LINES.some((l) => !p.own[l.k]));
+    this.setPhase('RESULT', { shop });
     if (lk.commission) this.sfx('bc-commission');
-    await this.pause(g, T.result);
+    await this.pause(g, T.result + (shop ? 4 : 0.5));
   }
 
   isOwner(pid, lk = this.lk) { return !!lk && (lk.owner === pid || !!lk.syn?.members.includes(pid)); }
@@ -521,7 +553,10 @@ class BidCoin {
   plantTarget() { for (let i = this.li + 1; i < this.lockers.length; i++) if (this.lockers[i].special !== 'mystery') return this.lockers[i]; return null; }
   peekPub(p) {
     const lk = this.lk; if (!lk) return [];
+    const dark = !p.own.torch;
     return p.peek.map((pk) => {
+      // no flashlight: a shape in the dark, and a guess at what sort of thing it is
+      if (dark && !pk.xray) { const t = pk.fake ? pk.item : lk.items.find((x) => x.uid === pk.uid); if (!t) return null; const l = t.look || t; return { uid: pk.uid, dark: true, name: 'Something in the dark', img: PH(l.img), cat: l.cat, line: '' }; }
       if (pk.fake) return { uid: pk.uid, name: pk.item.name, img: PH(pk.item.img), cat: pk.item.cat, line: pk.item.line };
       const it = lk.items.find((x) => x.uid === pk.uid); if (!it) return null;
       if (it.look) return { uid: it.uid, name: it.look.name, img: PH(it.look.img), cat: it.look.cat, line: it.look.line, xray: !!pk.xray };
@@ -535,7 +570,7 @@ class BidCoin {
     const now = Date.now(); const th = this.thresholds();
     const fz = {}; for (const [id, t] of Object.entries(a.frozen)) if (t > now) fz[id] = t - now;
     const team = a.leader && a.leader !== 'phantom' ? this.synOf(a.leader)?.members || null : null;
-    return { team, price: a.price, leader: a.leader, n: a.n, calls: a.calls, dl: Math.max(0, a.last + ms(th[2]) - now), win: ms(th[2]), hist: a.hist.slice(-5), frozen: fz, done: a.done, seq: a.seq };
+    return { ...this.tablePub(), team, price: a.price, leader: a.leader, n: a.n, calls: a.calls, dl: Math.max(0, a.last + ms(th[2]) - now), win: ms(th[2]), hist: a.hist.slice(-5), frozen: fz, done: a.done, seq: a.seq };
   }
   thresholds() { const a = this.auc; if (!a.n) return T.opening; return Date.now() - a.start > ms(T.late) ? T.lateIdle : T.idle; }
   blastAuc() { this.auc.seq++; this.blast('bc:b', this.aucPub()); }
@@ -547,24 +582,29 @@ class BidCoin {
       sy.shares = Object.fromEntries(sy.members.map((id) => [id, sy.purse ? Math.max(0, this.P(id).cash) / sy.purse : 1 / sy.members.length]));
     }
     if ((lk.synds || []).length) this.later(g, 400, () => this.sayOver(g, fill(pick(L.SAY.synOpen), { names: lk.synds.map((sy) => sy.members.map((id) => this.nameOf(id)).join(' and ')).join(', and ') })));
-    const a = this.auc = { price: OPEN, leader: null, n: 0, calls: 0, start: Date.now(), last: Date.now(), hist: [], frozen: {}, phantomBy: null, done: false, seq: 0,
+    const a = this.auc = { price: OPEN, leader: null, n: 0, calls: 0, start: Date.now(), last: Date.now(), hist: [], frozen: {}, phantomBy: null, done: false, seq: 0, level: 0, inn: new Set(this.players.map((p) => p.id)), table: {}, cross: false, hold: false, stake: null, alone: false,
       crew: new Set(this.players.filter((p) => p.cash < CREW_LINE).map((p) => p.id)), shills: {}, mystery: null, commission: 0 };
     this.setPhase('AUCTION', {});
     this.sayOver(g, pick(L.SAY.open));
     for (const b of this.players.filter((p) => p.bot)) { b.est = this.botEstimate(b, lk); b.nextBot = Date.now() + ms(0.8 + Math.random() * 2); }
     this.aucTick = setInterval(() => { try {
-      if (g !== this.runId || a.done || this.pauseInfo) return;
+      if (g !== this.runId || a.done || a.hold || this.pauseInfo) return;
       const idle = Date.now() - a.last; const th = this.thresholds();
       if (idle >= ms(th[2])) { a.done = true; this.check(); return; }
       if (idle >= ms(th[1]) && a.calls < 2 && a.leader) { a.calls = 2; this.callOut('twice'); }
       else if (idle >= ms(th[0]) && a.calls < 1 && a.leader) { a.calls = 1; this.callOut('once'); }
       this.botsBid(lk);
     } catch (e) { console.error('bc auction tick', e); } }, 50);
-    await this.wait(10 * 60 * 1000, () => a.done);
+    // bidding runs until the hammer falls, and stops every time the price crosses one of Sid's lines
+    for (;;) {
+      await this.wait(10 * 60 * 1000, () => a.done || a.cross); this.guard(g);
+      if (a.cross && !a.done) { await this.sidWantsMore(g, lk); if (!a.done) continue; }
+      break;
+    }
     clearInterval(this.aucTick); this.aucTick = null; a.done = true;
     this.guard(g);
     this.blastAuc();
-    if (a.leader) { this.sfx('bc-gavel'); await this.say(g, L.SAY.sold, { maxWait: 300 }); }
+    if (a.leader) { this.setPhase('AUCTION', { step: 'sold' }); this.sfx('bc-gavel'); await this.say(g, L.SAY.sold, { maxWait: 300 }); }
   }
   async callOut(which) {
     const g = this.runId; const a = this.auc; const seq = a.seq;
@@ -572,10 +612,90 @@ class BidCoin {
     const c = await this.makeCue(L.SAY[which], { maxWait: 250 });
     if (g === this.runId && this.auc === a && a.seq === seq + 1 && !a.done) { this.cue = c; this.sync(); }
   }
+  // ------------------------------------------------------------ SID WANTS MORE
+  // The price crossed a line. Whoever crossed it is stuck in. Everyone else secretly chooses: put your thing on the table and
+  // keep bidding, or get out. If nobody else is in, it is SOLD on the spot. The losers never see their things again.
+  incs() { const a = this.auc; return a && a.level ? LINES[a.level - 1].inc : INC; }
+  nextLine() { const a = this.auc; return a && a.level < LINES.length ? LINES[a.level] : null; }
+  tablePub() {
+    const a = this.auc; const nx = this.nextLine(); const st = a.stake;
+    return { level: a.level, inc: this.incs(), inn: [...a.inn], table: a.table, next: nx ? { k: nx.k, at: nx.at } : null, hold: a.hold, alone: a.alone,
+      stake: st ? { step: st.step, k: st.k, leader: st.leader, ask: st.ask, stuck: st.stuck, done: Object.keys(st.pick), pick: st.step === 'show' || st.step === 'alone' ? st.pick : null, auto: st.auto, until: st.until } : null };
+  }
+  unit(pid) { return this.synOf(pid)?.members || [pid]; }
+  // can this player go past a line: they need the thing itself, and enough money for one more bid
+  canStake(p, line, price) { return p.connected !== false && p.own[line.k] && this.purse(p) >= price + line.inc[0]; }
+  async sidWantsMore(g, lk) {
+    const a = this.auc; const line = LINES[a.level]; const t0 = Date.now();
+    a.cross = false; a.hold = true; a.calls = 0; this.cue = null;
+    const stuck = a.leader && a.leader !== 'phantom' ? this.unit(a.leader) : [];
+    const cand = this.players.filter((p) => a.inn.has(p.id) && !stuck.includes(p.id));
+    const ask = cand.filter((p) => this.canStake(p, line, a.price)).map((p) => p.id);
+    // no flashlight, no wallet, no van, or no money: out without being asked
+    const auto = Object.fromEntries(cand.filter((p) => !ask.includes(p.id)).map((p) => [p.id, p.own[line.k] ? 'money' : 'gone']));
+    const st = a.stake = { step: 'slam', k: line.k, leader: a.leader, stuck, ask, auto, pick: {}, until: null };
+    this.setPhase('AUCTION', { step: 'slam' }); this.blastAuc(); this.sfx('bc-slam');
+    await this.pause(g, T.slam);
+    if (ask.length) {
+      st.step = 'ask'; this.setPhase('AUCTION', { step: 'ask' }, T.stake); st.until = this.endsAt; this.blastAuc(); this.sfx('bc-clock');
+      for (const b of this.players.filter((p) => p.bot && ask.includes(p.id))) this.later(g, ms(0.8 + Math.random() * 3.5), () => this.stakePick(b, this.botStake(b, line, lk)));
+      await this.wait(ms(T.stake), () => ask.every((id) => st.pick[id])); this.guard(g);
+    }
+    ask.forEach((id) => { if (!st.pick[id]) st.pick[id] = 'out'; });
+    // who's still in: the one who crossed the line, everyone who said IN, and their team-mates
+    const said = ask.filter((id) => st.pick[id] === 'in');
+    const inn = new Set([...stuck, ...said.flatMap((id) => this.unit(id))]);
+    const leadP = a.leader && a.leader !== 'phantom' ? this.P(a.leader) : null;
+    st.step = 'show'; this.setPhase('AUCTION', { step: 'show' }); this.blastAuc();
+    await this.pause(g, 0.4 + ask.length * T.show + T.showEnd);
+    for (const p of [leadP, ...said.map((id) => this.P(id))]) if (p && p.own[line.k]) (a.table[p.id] ||= []).push(line.k);
+    a.inn = inn; a.level++;
+    const others = [...inn].filter((id) => !stuck.includes(id));
+    if (!others.length) {
+      // everyone else walked away
+      a.alone = true; st.step = 'alone'; this.setPhase('AUCTION', { step: 'alone' }); this.blastAuc(); this.sfx(leadP ? 'bc-alone' : 'bc-phantom');
+      await this.pause(g, T.alone); a.done = true;
+    }
+    const held = Date.now() - t0; a.start += held; for (const id of Object.keys(a.frozen)) a.frozen[id] += held;
+    a.last = Date.now() + ms(1.2); a.stake = null; a.hold = false;
+    for (const b of this.players) if (b.bot) b.nextBot = Date.now() + ms(0.6 + Math.random() * 1.6);
+    if (!a.done && this.nextLine() && a.price >= this.nextLine().at) a.cross = true;
+    this.setPhase('AUCTION', {}); this.blastAuc();
+  }
+  stakePick(me, v) {
+    const st = this.auc?.stake;
+    if (this.phase !== 'AUCTION' || !st || st.step !== 'ask') return { error: 'Too late' };
+    if (!st.ask.includes(me.id)) return { error: "You're not being asked" };
+    if (st.pick[me.id]) return {};
+    st.pick[me.id] = v === 'in' ? 'in' : 'out'; this.progress(); this.sfx('bc-tick');
+    this.blastAuc(); this.sync(); this.check(); return { ok: true };
+  }
+  botStake(b, line, lk) { const worth = b.est || 0; const a = this.auc; return worth > a.price * (0.95 + Math.random() * 0.35) && Math.random() < 0.85 ? 'in' : Math.random() < 0.12 ? 'in' : 'out'; }
+  // the hammer has fallen: the winner takes their things back, Sid keeps everyone else's
+  settleTable(lk) {
+    const a = this.auc; const win = a.leader && a.leader !== 'phantom' ? this.unit(a.leader) : []; lk.taken = []; lk.alone = a.alone && win.length > 0;
+    for (const [id, ks] of Object.entries(a.table)) {
+      if (win.includes(id)) continue; const p = this.P(id); if (!p) continue;
+      for (const k of ks) { if (!p.own[k]) continue; p.own[k] = false; p.lostN++; lk.taken.push({ id, k }); }
+      if (!p.own.wallet && p.hand.length > HAND_POOR) { const n = p.hand.length - HAND_POOR; p.hand = p.hand.slice(0, HAND_POOR); this.note(p, `Sid took your wallet, and ${n === 1 ? 'a power card' : `${n} power cards`} with it.`, 'bad'); }
+    }
+  }
+  // Sid's pawn shop: buy your things back between lockers
+  buyBack(me, k) {
+    const l = LINE[k]; if (!l) return {};
+    if (!['RESULT', 'LOCKER', 'PEEK'].includes(this.phase)) return { error: 'Sid only sells between lockers' };
+    if (me.own[k]) return { error: 'You already have it' };
+    if (l.buy > Math.max(0, me.cash) + this.creditLeft(me)) return { error: 'Not enough money' };
+    this.spend(me, l.buy); me.own[k] = true; me.gotBack = { k, at: Date.now() }; this.sfx('bc-cash');
+    this.splashOut('buyback', me.id, { item: k });
+    return { ok: true };
+  }
   bid(me, inc, at) {
     const a = this.auc;
     if (this.phase !== 'AUCTION' || !a || a.done) return { error: 'Bidding is closed' };
-    inc = Number(inc); if (!INC.includes(inc)) return { error: 'Pick a bid' };
+    if (a.hold || a.cross) return { error: 'Hang on. Sid wants more first.' };
+    if (!a.inn.has(me.id)) return { error: "You're out of this one" };
+    inc = Number(inc); if (!this.incs().includes(inc)) return { stale: true, error: 'The smallest bid just went up', auc: this.aucPub() };
     if (a.leader === me.id) return { error: "You're already winning!" };
     const sy = this.synOf(me.id);
     if (sy && sy.members.includes(a.leader)) return { error: 'Your team is already winning!' };
@@ -585,6 +705,8 @@ class BidCoin {
     const price = seen + inc;
     if (price <= a.price) return { stale: true, error: `${a.leader === 'phantom' ? 'A mystery bidder' : this.nameOf(a.leader)} got there first`, auc: this.aucPub() };
     if (price > this.purse(me)) return { error: sy ? `Your team only has AED ${money(this.purse(me))}` : `Sid won't lend you more than AED ${money(SID_CAP)} in all` };
+    const nl = this.nextLine();
+    if (nl && price >= nl.at && !me.own[nl.k]) return { error: `Sid has your ${nl.name}. You can't bid ${money(nl.at)} or more without it.` };
     if (!sy && price > Math.max(0, me.cash) && !me.sidSaid) { me.sidSaid = true; this.sayOver(this.runId, fill(pick(L.SAY.credit), { name: me.name }), { who: 'sid' }); }
     // a real bid over one of Sid's fake bids: the shill gets paid
     if (a.leader === 'phantom' && a.mystery?.shill && a.mystery.by !== me.id) {
@@ -595,15 +717,17 @@ class BidCoin {
     a.price = price; a.leader = me.id; a.n++; a.calls = 0; a.last = Date.now(); a.hist.push({ who: me.id, inc, price }); if (a.hist.length > 8) a.hist.shift();
     me.bids++; this.lastActive = Date.now(); this.progress();
     if (this.cue && /Going/.test(this.cue.text)) this.cue = null;
-    this.blastAuc();
+    if (nl && price >= nl.at) a.cross = true;
+    this.blastAuc(); if (a.cross) this.check();
     return { ok: true, auc: this.aucPub() };
   }
 
   // ------------------------------------------------------------ Sid's Crew and Sid's loan
   canShill(me) {
     const a = this.auc;
-    return this.phase === 'AUCTION' && !!a && !a.done && a.crew.has(me.id) && (a.shills[me.id] || 0) < SHILLS && a.leader !== 'phantom' && a.leader !== me.id && !this.synOf(me.id)?.members.includes(a.leader);
+    return this.phase === 'AUCTION' && !!a && !a.done && !a.hold && !a.cross && a.crew.has(me.id) && (a.shills[me.id] || 0) < SHILLS && a.leader !== 'phantom' && a.leader !== me.id && !this.synOf(me.id)?.members.includes(a.leader);
   }
+  crossCheck() { const a = this.auc; const nl = this.nextLine(); if (nl && a.price >= nl.at) { a.cross = true; setTimeout(() => this.check(), 0); } }
   shill(me) {
     const a = this.auc;
     if (!this.canShill(me)) {
@@ -617,7 +741,7 @@ class BidCoin {
     a.hist.push({ who: 'phantom', inc: PHANTOM, price: a.price }); if (a.hist.length > 8) a.hist.shift();
     if (this.cue && /Going/.test(this.cue.text)) this.cue = null;
     this.lastActive = Date.now(); this.progress();
-    this.splashOut('phantom', null); this.blastAuc();
+    this.splashOut('phantom', null); this.sfx('bc-phantom'); this.crossCheck(); this.blastAuc();
     return { ok: true, auc: this.aucPub() };
   }
   loanAmount() {
@@ -699,7 +823,6 @@ class BidCoin {
       const won = (b.pick === 'boom') === boom;
       const amt = won ? b.amt : Math.min(b.amt, Math.max(0, p.cash));
       p.cash += won ? amt : -amt; b.won = won; b.paid = amt;
-      if (won && b.amt >= 2500) this.giveCard(p, 'you won your bet');
     }
     lk.betsSettled = true;
   }
@@ -726,11 +849,11 @@ class BidCoin {
     switch (k) {
       case 'xray': case 'tip': return ph === 'PEEK' && !(k === 'tip' && p.tip) && !(k === 'xray' && p.peek.some((x) => x.xray));
       case 'plant': { const nx = this.plantTarget(); return ph === 'PEEK' && !!nx && !nx.plants.some((x) => x.by === p.id); }
-      case 'freeze': return ph === 'AUCTION' && this.auc && !this.auc.done;
-      case 'phantom': return ph === 'AUCTION' && this.auc && !this.auc.done && this.auc.leader !== 'phantom' && !this.auc.phantomBy;
-      case 'steal': return ph === 'BET' && this.d.step === 'bet' && owner && !this.isOwner(p.id, lk) && !lk.syn && !lk.stolen && !this.atk.some((x) => x.k === 'steal') && p.cash >= this.stealPrice(lk);
+      case 'freeze': return ph === 'AUCTION' && this.auc && !this.auc.done && !this.auc.hold;
+      case 'phantom': return ph === 'AUCTION' && this.auc && !this.auc.done && !this.auc.hold && !this.auc.cross && this.auc.leader !== 'phantom' && !this.auc.phantomBy;
+      case 'steal': return ph === 'BET' && this.d.step === 'bet' && owner && !this.isOwner(p.id, lk) && !lk.syn && !lk.stolen && p.cash >= this.stealPrice(lk);
       case 'tax': return ph === 'AFTER' && owner && !this.isOwner(p.id, lk) && this.projected(lk).profit > 0 && !lk.effects.some((e) => e.k === 'tax' && e.by === p.id);
-      case 'swap': return ph === 'AFTER' && owner && !this.isOwner(p.id, lk) && !lk.syn && !!this.swapFind(lk) && !this.atk.some((x) => x.k === 'swap');
+      case 'swap': return ph === 'AFTER' && owner && !this.isOwner(p.id, lk) && !lk.syn && !!this.swapFind(lk);
       case 'appraise': return ph === 'AFTER' && owner === p.id && best && !best.appraised;
       case 'curse': return ph === 'AFTER' && p.cursed.length > 0;
       default: return false;
@@ -754,11 +877,11 @@ class BidCoin {
     switch (k) {
       case 'xray': {
         const unseen = shuffle(lk.items.filter((it) => !me.peek.some((x) => x.uid === it.uid))).slice(0, 3);
-        unseen.forEach((it) => me.peek.push({ uid: it.uid, xray: true }));
+        unseen.forEach((it) => me.peek.push({ uid: it.uid, xray: true })); this.splashOut('xray', me.id);
         break;
       }
       case 'tip': {
-        const tot = this.found(lk); const lo = Math.max(0, roundTo(tot * (0.68 + Math.random() * 0.25))); me.tip = { lo, hi: roundTo(Math.max(lo + 2000, lo * 1.45)) };
+        const tot = this.found(lk); const lo = Math.max(0, roundTo(tot * (0.68 + Math.random() * 0.25))); me.tip = { lo, hi: roundTo(Math.max(lo + 2000, lo * 1.45)) }; this.splashOut('tip', me.id);
         break;
       }
       case 'plant': {
@@ -771,24 +894,24 @@ class BidCoin {
         break;
       }
       case 'freeze': {
-        // a freeze lands straight away; a Lock breaks it
-        const a = this.auc; a.frozen[T_.id] = Date.now() + ms(T.freeze);
-        this.splashOut('freeze', me.id, { target: T_.id }); this.blastAuc();
-        this.note(T_, `${me.name} froze you! No bidding for 10 seconds.`, 'bad');
-        this.attack('freeze', me, T_, null, () => { delete a.frozen[T_.id]; this.blastAuc(); });
+        const a = this.auc;
+        this.attack('freeze', me, T_, () => {
+          a.frozen[T_.id] = Date.now() + ms(T.freeze); this.splashOut('freeze', me.id, { target: T_.id }); this.sfx('bc-freeze'); this.blastAuc();
+          this.note(T_, `${me.name} froze you! No bidding for 10 seconds.`, 'bad');
+        });
         break;
       }
       case 'phantom': {
         const a = this.auc; a.price += PHANTOM; a.leader = 'phantom'; a.phantomBy = me.id; a.mystery = { by: me.id, shill: false }; a.n++; a.calls = 0; a.last = Date.now(); a.hist.push({ who: 'phantom', inc: PHANTOM, price: a.price });
-        this.splashOut('phantom', null); this.blastAuc();
+        this.splashOut('phantom', null); this.sfx('bc-phantom'); this.crossCheck(); this.blastAuc();
         break;
       }
       case 'steal': {
         this.attack('steal', me, this.P(lk.owner), () => this.doSteal(me, lk));
         break;
       }
-      case 'tax': this.attack('tax', me, this.P(lk.owner), () => { lk.effects.push({ k, by: me.id }); this.splashOut('tax', me.id, { target: lk.owner }); }); break;
-      case 'appraise': { const b = this.bestFind(lk); b.appraised = true; b.value = roundTo(b.value * APPRAISE); lk.effects.push({ k, by: me.id, item: b.name, value: b.value }); this.splashOut('appraise', me.id, { item: b.name }); break; }
+      case 'tax': this.attack('tax', me, this.P(lk.owner), () => { lk.effects.push({ k, by: me.id }); this.splashOut('tax', me.id, { target: lk.owner, amount: roundTo(this.projected(lk).profit * TAX_CUT) }, true); }); break;
+      case 'appraise': { const b = this.bestFind(lk); const was = b.value; b.appraised = true; b.value = roundTo(b.value * APPRAISE); lk.effects.push({ k, by: me.id, item: b.name, value: b.value }); this.splashOut('appraise', me.id, { item: b.name, img: PH(b.img), was, now: b.value }, true); break; }
       case 'swap': this.attack('swap', me, this.P(lk.owner), () => this.doSwap(me, lk)); break;
       case 'curse': this.attack('curse', me, T_, () => this.doCurse(me, T_, lk)); break;
       default: break;
@@ -801,10 +924,10 @@ class BidCoin {
     if (!old || old === me || lk.stolen || this.purse(me) < price) { this.note(me, 'The steal fizzled.', 'bad'); return; }
     old.cash += lk.price; this.spend(me, price); old.wins--; me.wins++;
     lk.stolen = { from: old.id, by: me.id, was: lk.price }; lk.owner = me.id; lk.price = price; delete lk.bets[me.id];
-    this.splashOut('steal', me.id, { target: old.id, price });
+    this.splashOut('steal', me.id, { target: old.id, price, n: lk.n }, true);
     this.note(old, `${me.name} stole your locker! You got your AED ${money(lk.stolen.was)} back.`, 'bad');
     this.prefetchVerdict(lk);
-    this.later(this.runId, 10, () => this.sayOver(this.runId, fill(L.SAY.stolen, { name: me.name })));
+    this.sayOver(this.runId, fill(L.SAY.stolen, { name: me.name }));
   }
   doSwap(me, lk) {
     const b = this.swapFind(lk); if (!b) { this.note(me, 'Nothing left to swap.', 'bad'); return; }
@@ -813,14 +936,14 @@ class BidCoin {
     if (mine) { mine.gone = true; this.P(lk.owner).shelf.push({ ...mine, gone: false, from: 'swap' }); }
     lk.effects.push({ k: 'swap', by: me.id, take: b.value, give, item: b.name, mine: mine?.name || null });
     me.shelf.push({ ...b, from: 'swap' }); me.cash += b.value - give;
-    this.splashOut('swap', me.id, { target: lk.owner, item: b.name, mine: mine?.name || null });
+    this.splashOut('swap', me.id, { target: lk.owner, item: b.name, img: PH(b.img), mine: mine?.name || null, mineImg: mine ? PH(mine.img) : null }, true);
   }
   doCurse(me, T_, lk) {
     if (!me.cursed.length) return;
     const worst = [...me.cursed].sort((a, b) => a.value - b.value)[0];
     me.cursed = me.cursed.filter((c) => c !== worst); T_.cursed.push(worst);
     lk.effects.push({ k: 'curse', by: me.id, target: T_.id, item: worst.name });
-    this.splashOut('curse', me.id, { target: T_.id, item: worst.name });
+    this.splashOut('curse', me.id, { target: T_.id, item: worst.name, img: PH(worst.img) }, true);
     this.note(T_, `${me.name} passed you their ${worst.name}. It costs AED ${money(-worst.value)} at the end.`, 'bad');
   }
 
@@ -916,40 +1039,15 @@ class BidCoin {
     this.check(); this.sync(); return { ok: true };
   }
 
-  // ------------------------------------------------------------ the Lock: a few seconds to block a card aimed at you
-  hasLock(p) { return !!p && (p.freeLock || p.hand.some((c) => c.k === 'lock')); }
-  attack(k, me, target, apply, undo = null) {
-    if (!target || target === me || !this.hasLock(target) || !target.connected) { apply?.(); return; }
-    const g = this.runId;
-    const at = { id: uid(), k, by: me.id, target: target.id, until: Date.now() + ms(LOCK_WINDOW), apply, undo, done: false };
-    this.atk.push(at);
-    this.note(target, `${me.name} played ${CARDS[k].name} on you! Tap Lock to block it.`, 'bad');
-    if (target.bot) this.later(g, ms(0.7 + Math.random() * 1.6), () => { if (Math.random() < 0.6) this.block(target, at.id); });
-    this.later(g, ms(LOCK_WINDOW), () => this.resolveAttack(at));
-    this.sync();
-  }
-  resolveAttack(at) {
-    if (at.done) return; at.done = true; this.atk = this.atk.filter((x) => x !== at);
-    if (!at.undo) at.apply?.();
-    this.check(); this.sync();
-  }
-  block(p, id) {
-    const at = this.atk.find((x) => x.id === id && !x.done);
-    if (!at || at.target !== p.id) return { error: 'Too late to block' };
-    if (!this.hasLock(p)) return { error: 'No Lock left' };
-    if (p.freeLock) p.freeLock = false; else this.takeCard(p, 'lock');
-    at.done = true; at.blocked = true; this.atk = this.atk.filter((x) => x !== at);
-    at.undo?.();
-    this.splashOut('lock', p.id, { target: at.by, blocked: at.k });
-    const by = this.P(at.by); if (by) this.note(by, `${p.name} locked your ${CARDS[at.k].name}. Wasted!`, 'bad');
-    this.check(); this.sync();
-    return { ok: true };
-  }
-  // before the game moves on, every card still in its block window lands (or gets blocked)
-  async settleAttacks(g) {
-    const t0 = Date.now();
-    while (this.atk.length && Date.now() - t0 < ms(LOCK_WINDOW) + 1500) { await this.wait(200); this.guard(g); }
-    for (const at of [...this.atk]) this.resolveAttack(at);
+  // ------------------------------------------------------------ the Lock: works by itself, on the next card aimed at you
+  attack(k, me, target, apply) {
+    if (target && target !== me && target.hand.some((c) => c.k === 'lock')) {
+      this.takeCard(target, 'lock');
+      this.splashOut('lock', target.id, { target: me.id, blocked: k }, k !== 'freeze'); this.sfx('bc-lock');
+      this.note(target, `Your Lock blocked ${me.name}'s ${CARDS[k].name}!`, 'good'); this.note(me, `${target.name} had a Lock. Your ${CARDS[k].name} bounced off!`, 'bad');
+      return false;
+    }
+    apply?.(); return true;
   }
 
   // a syndicate's locker is cashed out on the spot, sealed boxes and curses included, and split by share
@@ -1066,7 +1164,8 @@ class BidCoin {
       case 'skipTutorial': if (this.phase === 'TUTORIAL' && this.vip()?.id === pid) { this.skipTut = true; this.cue = null; this.wake('skip'); } return {};
       case 'ready': if (this.phase === 'PEEK') { me.ready = true; this.check(); this.sync(); } return {};
       case 'card': return this.playCard(me, a.k, a.target);
-      case 'block': return this.block(me, a.id);
+      case 'stake': return this.stakePick(me, a.v);
+      case 'buyback': return this.buyBack(me, a.k);
       case 'bet': {
         if (this.phase === 'BACKROOM' && this.br && this.d.step === 'bid' && !this.br.invited.has(pid) && !me.bet) return this.placeBet(me, this.br.lk, a);
         if (this.phase !== 'BET' || this.d.step !== 'bet' || !lk || this.isOwner(pid, lk) || me.bet) return {};
@@ -1092,7 +1191,8 @@ class BidCoin {
   botsBid(lk) {
     const a = this.auc; const now = Date.now();
     for (const b of this.players.filter((p) => p.bot)) {
-      if (now < b.nextBot || a.leader === b.id || (a.frozen[b.id] || 0) > now) continue;
+      if (a.hold || a.cross) return;
+      if (now < b.nextBot || !a.inn.has(b.id) || a.leader === b.id || (a.frozen[b.id] || 0) > now) continue;
       b.nextBot = now + ms((0.5 + Math.random() * 2.2) * BOT_PACE);
       const sy0 = this.synOf(b.id); const cap = Math.min(b.est * (sy0 ? 1.25 : 1), sy0 ? this.purse(b) : Math.max(0, b.cash) + Math.max(0, 25000 - (b.debt || 0))); // bots borrow a little from Sid, never a lot
       const sy = this.synOf(b.id); if (sy && sy.members.includes(a.leader)) continue;
@@ -1101,17 +1201,19 @@ class BidCoin {
       if (a.n > 0 && a.price < b.est * 0.5 && b.hand.some((c) => c.k === 'phantom') && Math.random() < 0.15) { this.playCard(b, 'phantom'); continue; }
       // Sid's crew: push the price up while a real bidder still looks keen
       if (this.canShill(b) && a.leader && a.price + PHANTOM < b.est * 0.8 && Math.random() < 0.3) { this.shill(b); continue; }
-      if (a.price + 500 > cap) continue;
+      const nl = this.nextLine(); const lim = nl && !b.own[nl.k] ? Math.min(cap, nl.at - 1) : cap;
+      const fit = this.incs().filter((x) => a.price + x <= lim); if (!fit.length) continue;
       if (Math.random() < 0.35) continue; // hesitate
-      const gap = cap - a.price;
-      const inc = gap > 15000 && Math.random() < 0.35 ? 5000 : gap > 2500 ? 1000 : 500;
-      if (a.price + inc <= cap) this.bid(b, inc, a.price);
+      const gap = lim - a.price; const inc = gap > fit[fit.length - 1] * 3 && Math.random() < 0.35 ? fit[fit.length - 1] : gap > 2500 && fit[1] ? fit[1] : fit[0];
+      this.bid(b, inc, a.price);
     }
   }
   botTurn() {
     const bots = this.players.filter((p) => p.bot); if (!bots.length) return;
     const g = this.runId; const key = `${this.phase}|${this.d.step || ''}|${this.li}`; const lk = this.lk;
     const go = (fn, base = 1) => this.later(g, Math.round((base + Math.random() * 2) * 1000 * BOT_PACE * Math.min(1, SPEED * 4)), () => { if (`${this.phase}|${this.d.step || ''}|${this.li}` === key) fn(); });
+    // bots buy their things back when they can afford it
+    if (this.phase === 'RESULT') for (const b of bots) for (const l of LINES) if (!b.own[l.k] && b.cash > l.buy * 4 && Math.random() < 0.6) go(() => this.buyBack(b, l.k), 0.6);
     for (const b of bots) {
       const has = (k) => b.hand.some((c) => c.k === k);
       if (this.phase === 'PEEK') {
@@ -1149,7 +1251,7 @@ class BidCoin {
   itemPub(it) { return it ? { uid: it.uid, name: it.name, img: PH(it.img), credit: photos.creditFor(it.img), cat: it.cat, rar: it.sealed ? 's' : it.rar, value: it.sealed ? null : it.value, line: it.line, sealed: !!it.sealed, back: !!it.back, legend: !!it.legend, appraised: !!it.appraised, swapped: !!it.swapped, was: it.look ? it.look.name : null, pct: it.pct || 0 } : null; }
   lockerPub() {
     const lk = this.lk; if (!lk) return null;
-    const out = { n: lk.n, total: lk.total, origin: lk.origin, special: lk.special, count: lk.items.length, owner: lk.owner, price: lk.price, phantom: lk.phantom, stolen: lk.stolen, result: lk.result };
+    const out = { n: lk.n, total: lk.total, origin: lk.origin, special: lk.special, count: lk.items.length, owner: lk.owner, price: lk.price, phantom: lk.phantom, stolen: lk.stolen, result: lk.result, taken: lk.taken || [], alone: !!lk.alone, delivery: lk.delivery || 0, caught: lk.caught || null, betBy: this.phase === 'BET' ? Object.keys(lk.bets) : null };
     if (['REVEAL', 'AFTER', 'RESULT'].includes(this.phase)) {
       out.shown = lk.items.slice(0, lk.shown).map((it) => this.itemPub(it));
       out.plants = lk.plants.slice(0, lk.plantShown || 0).map((p) => ({ by: p.by, item: { name: p.item.name, img: PH(p.item.img), cat: p.item.cat } }));
@@ -1165,9 +1267,9 @@ class BidCoin {
     const ph = this.phase; const d = this.d; const lk = this.lk;
     const v = {
       game: 'bc', phase: ph, step: d.step || null, code: this.code, endsAt: this.endsAt, now: Date.now(), vipId: this.vip()?.id, test: this.test,
-      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, bot: p.bot, cash: p.cash, debt: p.settled ? 0 : this.owe(p), red: p.cash < 0, understood: !!p.understood, cards: p.hand.length, cursed: p.cursed.length, sealed: p.sealed.length, ready: !!p.ready, bet: !!p.bet, passed: !!p.passed })),
-      locker: this.lockerPub(), auc: ph === 'AUCTION' || ph === 'BET' ? this.aucPub() : null, splash: this.splash, fx: this.fx, x: {},
-      rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE, sidCap: SID_CAP, sidRate: SID_RATE },
+      players: this.players.map((p) => ({ ...this.pub(p), connected: p.connected, bot: p.bot, cash: p.cash, debt: p.settled ? 0 : this.owe(p), red: p.cash < 0, understood: !!p.understood, own: p.own, dealt: ph === 'LOCKER' && d.step === 'deal' ? (p.newCard && p.newCard !== 'full') : undefined, cards: p.hand.length, cursed: p.cursed.length, sealed: p.sealed.length, ready: !!p.ready, bet: !!p.bet, passed: !!p.passed })),
+      locker: this.lockerPub(), auc: ph === 'AUCTION' || ph === 'BET' ? this.aucPub() : null, splash: this.splash, toons: this.toons || [], fx: this.fx, x: {},
+      lines: LINES.map((l) => ({ k: l.k, name: l.name, at: l.at, buy: l.buy })), rules: { start: START_CASH, stake: STAKE, inc: INC, hand: HAND, lockers: this.lockers.length || LOCKERS(), crewLine: CREW_LINE, sidCap: SID_CAP, sidRate: SID_RATE },
     };
     const x = v.x;
     if (!me) {
@@ -1179,8 +1281,8 @@ class BidCoin {
         hand: me.hand.map((c) => ({ id: c.id, k: c.k, usable: this.cardUsable(me, c.k) })),
         cursed: me.cursed.map((c) => ({ name: c.name, value: c.value })), sealed: me.sealed.map((s) => ({ name: s.name })), shelf: me.shelf.filter((s) => !s.gone).length,
         peek: ['PEEK', 'AUCTION', 'BET'].includes(ph) ? this.peekPub(me) : [], tip: me.tip,
-        freeLock: !!me.freeLock, locks: (me.freeLock ? 1 : 0) + me.hand.filter((c) => c.k === 'lock').length,
-        incoming: this.atk.filter((x) => x.target === me.id && !x.done).map((x) => ({ id: x.id, k: x.k, by: this.nameOf(x.by), until: x.until })) };
+        own: me.own, newCard: ['LOCKER'].includes(ph) ? me.newCard : null, handMax: this.handLimit(me), locks: me.hand.filter((c) => c.k === 'lock').length };
+      if (['RESULT', 'LOCKER', 'PEEK'].includes(ph) && this.li < this.lockers.length) x.shop = LINES.filter((l) => !me.own[l.k]).map((l) => ({ k: l.k, name: l.name, buy: l.buy, can: l.buy <= Math.max(0, me.cash) + this.creditLeft(me), credit: l.buy > me.cash }));
       if (lk && ph === 'BET') { x.canBet = !this.isOwner(me.id, lk) && !me.bet && me.cash >= BET_AMTS[0] && d.step === 'bet'; x.stealPrice = lk.owner ? this.stealPrice(lk) : 0; x.myTeam = lk.syn?.members.includes(me.id) || false; }
       if (x.canBet || (ph === 'BACKROOM' && d.step === 'bid' && this.br && !this.br.invited.has(me.id) && !me.bet && me.cash >= BET_AMTS[0])) { x.betOpt = this.betOptions(me); if (ph === 'BACKROOM') x.canBet = true; }
       v.me.purse = this.purse(me); { const sy = this.synOf(me.id); v.me.team = !!(sy && sy.purse != null); }
@@ -1202,6 +1304,7 @@ class BidCoin {
         verdict: d.step === 'verdict' ? blk.verdict : null, bets: blk.betsSettled ? blk.bets : null, betCount: Object.keys(blk.bets).length,
         allBids: ['won', 'reveal', 'verdict'].includes(d.step) ? Object.entries(br.bids).map(([id, b]) => ({ id, amt: b.amt })).sort((p, q) => q.amt - p.amt) : null };
     }
+    if (ph === 'RESULT') x.shopOpen = !!d.shop;
     if (ph === 'TUTORIAL') { x.slide = d.step; x.slides = L.TUTORIAL.length; x.key = L.TUTORIAL[d.step]?.key; x.title = L.TUTORIAL[d.step]?.title; }
     if (ph === 'FINALE') { x.step = d.step; x.who = d.who; x.box = d.box; x.inner = d.inner; x.bills = d.bills; x.repo = !!d.repo; x.settled = !!d.settled; }
     if (ph === 'END') { x.ranks = d.ranks; x.awards = d.awards; }
@@ -1210,4 +1313,4 @@ class BidCoin {
   }
 }
 
-module.exports = { BidCoin, CARDS };
+module.exports = { BidCoin, CARDS, LINES };

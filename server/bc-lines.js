@@ -62,13 +62,14 @@ const SAY = {
   brWon: ['{name}, it is yours. {price} dirhams. No refunds. No questions.', 'Sold to {name}. {price}. Pleasure doing business.'],
 };
 
-// The rules, four short slides on the very first game.
+// The rules, six short slides on the very first game.
 const TUTORIAL = [
   { key: 'peek', title: 'Peek', line: 'First, the peek. Each of you sees something different on your phone. Keep it to yourself. Or lie about it.' },
   { key: 'bid', title: 'Bid', line: "Then the auction. Tap plus five hundred, plus a thousand, or plus five thousand. Five seconds with no bids, and it's sold!" },
+  { key: 'more', title: 'Sid wants more', line: "Bid too high and Sid crashes in. Stay in, and your things go on the table. Lose, and he keeps them. If everyone else runs, the last bidder gets stuck with the locker!" },
   { key: 'bet', title: 'Boom or bust', line: 'Everyone else bets. Will the winner make money? You pick how much. If you are in the bottom half, you can go all in.' },
   { key: 'comeback', title: 'Falling behind?', line: "Fall into the bottom half and you get help. Team up with another player to bid together. A shady man called Sid might invite you to a secret sale. And Sid will lend you money. For a price." },
-  { key: 'cards', title: 'Power cards', line: "And you each get power cards. Freeze a rival. Steal a locker. Everyone gets one free Lock to block an attack. And watch out: some lockers hide a disaster. Let's go!" },
+  { key: 'cards', title: 'Power cards', line: "Before every locker, you get a card. Blue while you peek. Yellow while you bid. Red after the door opens. Now, let's go!" },
 ];
 
 module.exports = { SAY, TUTORIAL };

@@ -141,16 +141,6 @@ html, body { overflow-x: hidden; }
 .pcard { overflow: hidden; }
 .pcard .art { max-width: 100%; display: block; }
 
-/* someone is attacking you: block it with a Lock */
-#incoming { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem 14px calc(1rem + env(safe-area-inset-bottom)); background: rgba(40,4,8,.82); }
-#incoming[hidden] { display: none; }
-#incoming .atk { width: min(24rem, 100%); background: var(--steel); border: 3px solid #E5484D; border-radius: 18px; padding: 1.1rem 1rem; display: grid; gap: .7rem; text-align: center; animation: sheet .2s ease-out; }
-#incoming .atk h3 { margin: 0; font-family: var(--sign); text-transform: uppercase; font-size: 1.35rem; color: #FF8A8A; }
-#incoming .atk p { margin: 0; }
-#incoming .atk .secs { font-family: var(--sign); text-transform: uppercase; font-size: 2.6rem; color: var(--hazard); line-height: 1; }
-#incoming .btn { width: 100%; }
-#hud .lk { font-style: normal; }
-
 /* ---------------------------------------------------------------- bet amounts, deal time, team money, Shifty Sid */
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: .45rem; margin: .5rem 0 .3rem; }
 .chipbtn { font: 800 1rem var(--ui); padding: .7rem .3rem; border-radius: 12px; border: 2px solid rgba(255,255,255,.18); background: var(--steel); color: #fff; display: grid; line-height: 1.1; }
@@ -195,3 +185,38 @@ html, body { overflow-x: hidden; }
 
 /* Fonts: Ultra (old wood type) for signs and prices, Barlow Semi Condensed for everything else */
 html { font-synthesis: style; } /* never fake a bold: the display fonts only come in one weight */
+
+/* ---------------------------------------------------------------- inked: hard edges, printed dots, the same torn, dirty paper as the TV */
+body { background: radial-gradient(rgba(255,255,255,.045) 22%, transparent 24%) 0 0 / 9px 9px, linear-gradient(#1b222c, #10151b) fixed; }
+body::after { content: ""; position: fixed; inset: 0; background: url(/assets/bc/art/grunge.webp) center / 230% 115%; pointer-events: none; z-index: 60; opacity: .75; }
+.btn, .pricebox, .bid, .status.win, .peek, .placed, .howto, .chipbtn, .found li, .recap span, .teambox, .dcard, .person, .deal, .loanbox, .crewbox, .cautionph, input { border-radius: 4px !important; }
+.btn, .bid { border: 3px solid #0c141c; } .btn { background: var(--receipt); color: #0c141c; } .btn.ghost { background: transparent; color: var(--receipt); border: 3px solid var(--receipt); } .btn.primary { background: var(--hazard); font-family: var(--sign); font-weight: 400; text-transform: uppercase; }
+.bid { background-image: radial-gradient(rgba(12,20,28,.2) 24%, transparent 26%); background-size: 9px 9px; } .pricebox { background: var(--receipt); border: 3px solid #0c141c; } .pricebox b { color: #0c141c; } .pricebox.hot b { color: #D8232A; animation: none; } .pricebox small { color: #374151; } @keyframes pulse { to { transform: scale(1.03); } }
+.lead { color: #d6d9de; }
+.cut { height: 2rem !important; width: auto; vertical-align: middle; } .cut.big { height: 11rem !important; max-width: 80vw; object-fit: contain; } .cut.gone { height: 7rem !important; filter: grayscale(.8) brightness(.8); }
+.tv { padding-top: 1.2rem; }
+#hud .own { display: flex; gap: .15rem; } #hud .own span { width: 1.55rem; height: 1.7rem; background: var(--receipt); border: 2px solid #0c141c; display: grid; place-items: center; } #hud .own img { width: 1.25rem; height: 1.35rem !important; object-fit: contain; } #hud .own .no { background: #141c26; border: 2px dashed #64748b; } #hud .own .no img { opacity: .22; }
+#hud .money { line-height: 1; text-align: right; } #hud .money small { display: block; font: 800 .72rem var(--ui); color: #FF7A6E; text-transform: none; margin-top: .15rem; }
+.hcards { border-radius: 4px; padding: .3rem .35rem; min-height: 2.2rem; min-width: 2.4rem; justify-content: center; } .hcards i { width: .95rem; height: 1.4rem; border: 2px solid var(--receipt); border-radius: 2px; background: var(--k); } .hcards i.none { opacity: .3; background: none; border-style: dashed; }
+.c-blue { --k: #3E8EDE; } .c-yellow { --k: #F5C518; } .c-red { --k: #E5383F; } .c-lock { --k: #8C96A8; }
+.cnow { background: var(--k); color: #0c141c; font-family: var(--sign); text-transform: uppercase; text-align: center; font-size: 1.25rem; padding: .45rem; border: 3px solid #0c141c; transform: rotate(-1deg); margin: .3rem 0 .7rem; }
+.cardsrow { grid-template-columns: repeat(3, 1fr); align-items: start; } .cardsrow.n1 { grid-template-columns: minmax(0, 11rem); justify-content: center; } .cardsrow.n2 { grid-template-columns: repeat(2, minmax(0, 11rem)); justify-content: center; } .cardsrow.idle { grid-template-columns: repeat(3, 4.2rem); justify-content: center; }
+.pcard { background: none; border: 0; box-shadow: none; padding: 0; gap: .3rem; overflow: visible; color: var(--receipt); align-content: start; } .pcard .art { width: 100%; height: auto; border-radius: 0; margin: 0; } .pcard:active { box-shadow: none; }
+.pcard small { color: var(--receipt); font-size: .85rem; line-height: 1.2; text-align: center; } .pcard u { text-decoration: none; background: var(--k); color: #0c141c; font-weight: 800; padding: .15rem .6rem; border: 2px solid #0c141c; } .pcard em { color: #FFD9D5; }
+.pcard:disabled { opacity: 1; } .pcard:disabled .art { filter: grayscale(1) brightness(.5); }
+.pcard.live { animation: cshake 1.3s ease-in-out infinite; } @keyframes cshake { 0%, 55%, 100% { transform: none; } 62%, 78% { transform: rotate(-3deg) translateY(-4px); } 70%, 86% { transform: rotate(3deg) translateY(-4px); } }
+.newcard { text-align: center; display: grid; justify-items: center; gap: .7rem; } .newcard .art { width: min(62vw, 15rem, 38dvh); animation: dealin .55s cubic-bezier(.2,1.5,.4,1) both; } .newcard p { margin: 0; font-size: 1.3rem; font-weight: 700; line-height: 1.2; } .newcard em { font-style: normal; font-weight: 800; font-size: 1.1rem; background: var(--k); color: #0c141c; padding: .35rem .9rem; border: 3px solid #0c141c; }
+@keyframes dealin { from { transform: translateY(-60vh) rotate(200deg); } }
+.dcard { grid-template-columns: 4.4rem 1fr; } .dcard .art { width: 4.4rem; height: auto; } .own2 { justify-content: flex-start; gap: .7rem; align-items: center; } .own2.no .cut { opacity: .3; }
+.stake { text-align: center; display: grid; justify-items: center; gap: .6rem; } .stake p { margin: 0; font-size: 1.25rem; font-weight: 700; } .stake h2 { margin: 0; font-family: var(--sign); font-weight: 400; text-transform: uppercase; font-size: 1.9rem; color: var(--hazard); } .stake.stuck h2 { color: #FF6A5E; }
+.skhead { font-family: var(--sign); text-transform: uppercase; font-size: 1.55rem; background: #D8232A; color: var(--receipt); padding: .4rem 1rem; border: 3px solid #0c141c; transform: rotate(-1.5deg); } .cut.skitem { height: 5.2rem !important; animation: cshake .9s infinite; }
+.stake .secs { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-left: .6rem; background: #D8232A; color: #fff; font-family: var(--sign); font-weight: 400; border: 3px solid #0c141c; border-radius: 50%; }
+.btn.inbtn, .btn.outbtn { width: 100%; font-family: var(--sign); font-weight: 400; font-size: 2.6rem; line-height: 1; padding: 1.1rem .8rem; } .btn.inbtn { background: var(--cash); } .btn.outbtn { background: var(--zinc, #9AA4B5); } .btn.inbtn small, .btn.outbtn small { display: block; font: 700 1rem/1.25 var(--ui); margin-top: .5rem; }
+.nextline { display: flex; align-items: center; justify-content: center; gap: .45rem; font-weight: 700; } .nextline.near { background: #D8232A; color: #fff; padding: .3rem; animation: cshake 1s infinite; } .status.outst { background: #2E3746; color: var(--receipt); padding: .8rem; }
+.peek.dk .ph img { filter: brightness(.3) contrast(1.1) blur(3px); } .peek.dk .ph { background: #000; } .peek.dk { background: #1b222c; color: var(--receipt); border: 2px dashed #64748b; } .peek.dk p { color: #cbd5e1; }
+.shop { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: end; background: #0c141c; border: 3px solid var(--hazard); padding: .7rem .7rem 0; } .shop > .cut { height: 9.5rem !important; } .shop > div { display: grid; gap: .45rem; padding-bottom: .7rem; } .shop b { font-family: var(--sign); font-weight: 400; text-transform: uppercase; color: var(--hazard); font-size: 1.15rem; }
+.shopb { display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: center; gap: .5rem; text-align: left; padding: .5rem; font-size: 1rem; line-height: 1.1; } .shopb .cut { height: 1.9rem !important; max-width: 2.2rem; object-fit: contain; } .shopb small { display: block; font-weight: 600; font-size: .8rem; margin-top: .15rem; } .shopb i { font-style: normal; font-family: var(--sign); font-weight: 400; }
+.pricebox.lost { animation: lostlead .5s; } @keyframes lostlead { 0%, 50% { background: #D8232A; transform: translateX(-6px); } 25%, 75% { transform: translateX(6px); } }
+#toasts { top: auto; bottom: calc(1rem + env(safe-area-inset-bottom)); } .toast { border: 3px solid #0c141c; border-radius: 4px; }
+@media (max-width: 370px) { #hud { gap: .35rem; padding: .5rem 10px; } #hud .who b { max-width: 3.4rem; } #hud .money { font-size: .95rem; } }
+@media (max-height: 700px) { .bid { height: 4.4rem; } .cut.big { height: 8rem !important; } }

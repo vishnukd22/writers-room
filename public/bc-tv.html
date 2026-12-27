@@ -17,13 +17,13 @@
 <link rel="stylesheet" href="/bc-tv.css">
 </head>
 <body>
-<div id="yard" aria-hidden="true"><div class="art" id="art"></div><div class="veil"></div></div>
+<canvas id="yardcv" aria-hidden="true"></canvas>
 <div id="app">
   <header id="top"></header>
   <main id="stage"></main>
-  <footer id="dock"></footer>
 </div>
-<div id="splash" aria-live="polite"></div>
+<canvas id="toon" aria-hidden="true"></canvas>
+<div id="grunge" aria-hidden="true"></div>
 <div id="caption" aria-live="polite"></div>
 <div id="controls">
   <button id="bMusic">Music on</button>
@@ -36,7 +36,7 @@
 <div id="gate">
   <div class="gate-in">
     <div class="gate-title">BID-COIN!</div>
-    <p class="gate-sub">Storage lockers. Sealed doors. Your money.</p>
+    <p class="gate-sub">Mystery lockers. Big bids. One shady man called Sid.</p>
     <p>This screen is the auction yard. Everyone bids on their phone. You need 2 to 8 players. Short of people? Add bots from the first phone.</p>
     <button id="bOpen">Open the yard</button>
   </div>
@@ -44,6 +44,7 @@
 <script src="/socket.io/socket.io.js"></script>
 <script src="/shared.js"></script>
 <script src="/audio.js"></script>
+<script src="/bc-stage.js"></script>
 <script src="/bc-tv.js"></script>
 <script src="/gn-controls.js"></script>
 <script src="/gn-code.js"></script>

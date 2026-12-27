@@ -148,7 +148,7 @@ window.AV = (() => {
   // Land Grab sounds fall back to these built-in ones until the real files arrive
   const ALIAS = { 'lg-stamp': 'stamp', 'lg-paper': 'whoosh', 'lg-murmur': 'gasp', 'lg-bus': 'trombone', 'lg-shutter': 'thunder', 'lg-cash': 'bell',
     // BID-COIN!
-    'bc-bid': 'blip', 'bc-gavel': 'gavel', 'bc-door': 'door', 'bc-tick': 'tick', 'bc-tick2': 'tick2', 'bc-thud': 'thud', 'bc-cash': 'bell', 'bc-legend': 'fanfare',
+    'bc-slam': 'whoosh', 'bc-clock': 'ntd-tick', 'bc-alone': 'gasp', 'bc-cards': 'rg-shuffle', 'bc-bid': 'blip', 'bc-gavel': 'gavel', 'bc-door': 'door', 'bc-tick': 'tick', 'bc-tick2': 'tick2', 'bc-thud': 'thud', 'bc-cash': 'bell', 'bc-legend': 'fanfare',
     'bc-curse': 'dundun', 'bc-lock': 'stamp', 'bc-plant': 'bc-scratch', 'bc-boom': 'fanfare', 'bc-bust': 'trombone', 'bc-freeze': 'freeze', 'bc-phantom': 'bc-shill-bid',
     'bc-steal': 'bc-scratch', 'bc-tax': 'bell', 'bc-swap': 'whoosh', 'bc-appraise': 'bell', 'bc-sid': 'bc-scratch', 'bc-deal': 'bell',
     // RIGGED!
