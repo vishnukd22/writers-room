@@ -43,7 +43,11 @@ async function get(url, as = 'json') {
       const r = await fetch(url, { headers: { 'User-Agent': UA, 'Api-User-Agent': UA, 'Accept-Encoding': 'gzip' } });
       if (r.status === 429 || r.status >= 500) { const w = Math.min(90, Number(r.headers.get('retry-after')) || 12 * (i + 1)); seen.waited += w; seen.codes[r.status] = (seen.codes[r.status] || 0) + 1; if (seen.codes[r.status] < 4) console.log(`  asked to wait ${w}s (${r.status}) by ${new URL(url).host}: ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`); await sleep(w * 1000); continue; }
       if (!r.ok) { seen.codes[r.status] = (seen.codes[r.status] || 0) + 1; return null; }
-      return as === 'json' ? await r.json() : Buffer.from(await r.arrayBuffer());
+      if (as !== 'json') return Buffer.from(await r.arrayBuffer());
+      const j = await r.json();
+      if (j.error || (j.warnings && !j.query && !j.search && !j.claims)) { const c = j.error?.code || 'warning'; seen.codes[c] = (seen.codes[c] || 0) + 1; if (seen.codes[c] < 4) console.log(`  answer had an error: ${JSON.stringify(j.error || j.warnings).slice(0, 300)}`); if (j.error) { await sleep(8000 * (i + 1)); continue; } }
+      if (!j.query && !j.search && !j.claims) { seen.codes.empty = (seen.codes.empty || 0) + 1; if (seen.codes.empty < 4) console.log(`  empty answer: ${JSON.stringify(j).slice(0, 300)}  ${url.slice(0, 260)}`); }
+      return j;
     } catch (e) { await sleep(2500 * (i + 1)); }
   }
   throw new Error('blocked');
