@@ -12,6 +12,9 @@ on:
         description: 'Fetch every photo again from scratch'
         type: boolean
         default: false
+      script:
+        description: 'Which tool to run'
+        default: 'scripts/fetch-bc-images.js'
 permissions:
   contents: write
 jobs:
@@ -36,7 +39,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: 8
           MINUTES: 25
-        run: node scripts/fetch-bc-images.js
+        run: node ${{ inputs.script || 'scripts/fetch-bc-images.js' }}
       - name: Save them to the repo
         run: |
           git config user.name "bidcoin-photo-robot"
