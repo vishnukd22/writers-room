@@ -2,7 +2,7 @@
 'use strict';
 const fs = require('fs'); const path = require('path'); const sharp = require('sharp');
 const N = Number(process.env.SHARDS || 1), S = Number(process.env.SHARD || 0);
-const L = fs.readFileSync(path.join(__dirname, process.env.TERMS || 'photo-terms2.txt'), 'utf8').trim().split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }).filter((_, i) => i % N === S);
+const L = fs.readFileSync(path.join(__dirname, process.env.TERMS || 'photo-terms3.txt'), 'utf8').trim().split('\n').map((l) => { const i = l.indexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }).filter((_, i) => i % N === S);
 const UA = 'BID-COIN-party-game/1.2 (https://vgamenight.com; https://github.com/vishnukd22/writers-room) node-fetch';
 const C = 'https://commons.wikimedia.org/w/api.php', W = 'https://www.wikidata.org/w/api.php';
 const sleep = (t) => new Promise((r) => setTimeout(r, t)); let last = 0; const codes = {};
@@ -23,5 +23,5 @@ const II = { prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '330' };
     out[id] = tiles.map((x) => x.t); if (tiles.length) await sharp({ create: { width: 960, height: 120, channels: 3, background: '#fff' } }).composite(tiles.map((x, i) => ({ input: x.b, left: i * 120, top: 0 }))).jpeg({ quality: 72 }).toFile(path.join(D, `${id}.jpg`));
     console.log(id, term, tiles.length);
   }
-  fs.writeFileSync(path.join(D, `options.b${S}.json`), JSON.stringify(out)); console.log('codes', JSON.stringify(codes), Object.keys(out).length, 'of', L.length);
+  fs.writeFileSync(path.join(D, `options.c${S}.json`), JSON.stringify(out)); console.log('codes', JSON.stringify(codes), Object.keys(out).length, 'of', L.length);
 })();
