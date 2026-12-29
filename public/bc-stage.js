@@ -8,7 +8,7 @@ window.BCStage = (() => {
   const ago = (k) => (E[k] == null ? 999 : T - E[k]);
   // ---------------------------------------------------------------- pictures
   const I = {};
-  function load(k, src) { if (I[k]) return I[k]; const m = new Image(); m.decoding = 'async'; m.onload = () => { m.ok = true; }; m.src = src || `${ART}${k}.webp`; I[k] = m; return m; }
+  function load(k, src) { if (I[k]) return I[k]; const m = new Image(); m.decoding = 'async'; m.onload = () => { m.ok = true; }; m.src = src || `${ART}${k}.webp?v=2`; I[k] = m; return m; }
   const NEED = ['grit', 'b-booth', 'p-torch', 'p-wallet', 'p-keys', 'p-paddle', 'p-tag', 'p-ice', 'p-note', 'p-coins', 'p-specs', 'auc-left', 'auc-right', 'auc-raise', 'auc-slam', 'auc-sweat', 'auc-wow', 'sid-coat', 'sid-shout', 'sid-sack', 'sid-point', 'sid-shock', 'sid-cash', 'gho-bid', 'gho-fly', 'gho-laugh'];
   const LATER = ['b-junk', 'b-loot', 'b-van', 'rac-run', 'rac-pull', 'rac-dizzy', 'tax-read', 'tax-lift', 'tax-slam', 'doll-float', 'doll-sit', 'doll-grin', 'app-look', 'app-joy', 'app-yuck', 'mys-bid', 'mys-caught', 'mys-run', 'crew-sofa', 'crew-stand', 'tip-whisper', 'hand-watch', 'p-lock', 'p-unlock', 'p-gavel', 'p-stamp', 'p-sack', 'p-box', 'p-cash'];
   const ITEM = { torch: 'p-torch', wallet: 'p-wallet', van: 'p-keys' }; const THINGS = ['torch', 'wallet', 'van'];
@@ -76,10 +76,9 @@ window.BCStage = (() => {
   function boothS(p, G, dark, small, win) {
     const own = p.own || {}; const w = Math.round(G.w); const h = Math.round(G.h);
     return sprite(`bo|${S.phase === 'LOBBY' ? 1 : 0}|${p.id}|${p.name}|${p.color}|${p.cash}|${p.debt}|${THINGS.map((k) => (own[k] ? 1 : 0)).join('')}|${dark ? 1 : 0}|${small ? 1 : 0}|${win ? 1 : 0}|${w}|${h}|${I['b-booth']?.ok ? 1 : 0}|${ITEM && I['p-keys']?.ok ? 1 : 0}`, w + 8, h + 8, (x) => {
-      const m = I['b-booth']; if (m?.ok) x.drawImage(m, 0, 0, w + 8, h * 1.05); else { x.fillStyle = HZ; x.fillRect(0, 0, w + 8, h); }
-      x.save(); x.globalCompositeOperation = 'source-atop'; worn(x, 0, 0, w + 8, h * 1.05, hash(p.id), 0.95, 0); x.restore();
-      const px = w * 0.16; const py = h * 0.215; const pw = w * 0.7; const ph = h * 0.74; x.fillStyle = win ? '#FFD94A' : p.color; x.fillRect(px, py, pw, ph); dots(x, px, py, pw, ph, 'rgba(12,20,28,.42)', 9, (u, v) => Math.max(0, (v - 0.35) * 4.2)); worn(x, px, py, pw, ph, hash(p.name), 0.8); x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(px, py, pw, ph);
-      const cx = w / 2 + 3;
+      const m = I['b-booth']; if (m?.ok) x.drawImage(m, 0, 0, w + 8, h * 1.13); else { x.fillStyle = HZ; x.fillRect(0, 0, w + 8, h); }
+      const px = (w + 8) * 0.16; const py = h * 0.216; const pw = (w + 8) * 0.671; const ph = h * 0.717; x.fillStyle = win ? '#FFD94A' : p.color; x.fillRect(px, py, pw, ph); dots(x, px, py, pw, ph, 'rgba(12,20,28,.42)', 9, (u, v) => Math.max(0, (v - 0.35) * 4.2)); worn(x, px, py, pw, ph, hash(p.name), 0.8); x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(px, py, pw, ph);
+      const cx = px + pw / 2;
       if (!small) { const s = Math.min(pw / 3.45, h * 0.25); THINGS.forEach((k, i) => { const ix = cx + (i - 1) * s * 1.12; const iy = py + h * 0.155; const has = own[k]; x.save(); x.translate(ix, iy); x.rotate((i - 1) * 0.04); x.fillStyle = has ? CR : '#141c26'; x.fillRect(-s / 2, -s * 0.56, s, s * 1.12); x.lineWidth = 3.5; x.strokeStyle = has ? INK : GREY; if (!has) x.setLineDash([8, 6]); x.strokeRect(-s / 2, -s * 0.56, s, s * 1.12); x.setLineDash([]); if (has) { const im = I[ITEM[k]]; if (im?.ok) { const q = Math.min((s * 0.86) / im.width, (s * 0.9) / im.height); x.drawImage(im, (-im.width * q) / 2, (-im.height * q) / 2, im.width * q, im.height * q); } } else text(x, 'GONE', 0, 0, s * 0.34, '#FF6A5E', { f: 'Bar', st: 0, r: -0.3 }); x.restore(); }); }
       const ny = small ? py + ph * 0.32 : py + ph * 0.64; const cy = small ? py + ph * 0.72 : py + ph * 0.86;
       const lob = S.phase === 'LOBBY'; const owes = p.debt && !small;
@@ -157,17 +156,17 @@ window.BCStage = (() => {
   }
 
   // ---------------------------------------------------------------- backgrounds
-  const BG = { yard: 'bc-yard2', inside: 'bc-unit', lane: 'bc-backroom', repo: 'bc-repo2', caught: 'bc-caught2', end: 'bc-finale' }; const bgOf = () => (['REVEAL', 'AFTER'].includes(S.phase) || (S.phase === 'FINALE' && S.x.step !== 'repo') ? 'inside' : S.phase === 'BACKROOM' || (S.phase === 'FINALE' && S.x.step === 'repo' && !S.x.repo) ? 'lane' : S.phase === 'FINALE' && S.x.step === 'repo' ? 'repo' : 'yard');
+  const BG = { yard: 'bc-yard3', inside: 'bc-unit', lane: 'bc-backroom2', repo: 'bc-repo2', caught: 'bc-caught2', end: 'bc-finale' }; const bgOf = () => (['REVEAL', 'AFTER'].includes(S.phase) || (S.phase === 'FINALE' && S.x.step !== 'repo') ? 'inside' : S.phase === 'BACKROOM' || (S.phase === 'FINALE' && S.x.step === 'repo' && !S.x.repo) ? 'lane' : S.phase === 'FINALE' && S.x.step === 'repo' ? 'repo' : 'yard');
   function backdrop(kind, clipRoof) {
     const m = I[BG[kind]]; if (!m || !m.ok) { if (!clipRoof) { g.fillStyle = '#101820'; g.fillRect(-60, -60, W0 + 120, H + 120); } return; }
-    if (kind === 'yard') { const s = 1.28; const iw = 1672 * s; g.save(); if (clipRoof) { g.beginPath(); g.rect(-200, ROOF - 4, W0 + 400, H + 200); g.clip(); } else { g.fillStyle = '#0E161D'; g.fillRect(-60, -60, W0 + 120, H + 120); } const top = ROOF - 470 * s - 4; g.drawImage(m, -110, top, iw, 941 * s); const end = top + 941 * s; if (end < H + 10) { g.fillStyle = '#3b434d'; g.fillRect(-60, end - 2, W0 + 120, H - end + 80); } g.restore(); return; }
+    if (kind === 'yard') { const s = 1.28; const iw = 1672 * s; g.save(); if (clipRoof) { g.beginPath(); g.rect(-200, ROOF - 4, W0 + 400, H + 200); g.clip(); } else { g.fillStyle = '#0E161D'; g.fillRect(-60, -60, W0 + 120, H + 120); } const top = ROOF - 470 * s - 4; g.drawImage(m, -24, top, iw, 941 * s); const end = top + 941 * s; if (end < H + 10) g.drawImage(m, 0, 900, 1672, 41, -24, end - 2, iw, H - end + 90); g.restore(); return; }
     const sc = Math.max(W0 / m.width, H / m.height) * 1.02; g.drawImage(m, (W0 - m.width * sc) / 2, (H - m.height * sc) * (kind === 'inside' ? 0.35 : kind === 'yard' ? 0.6 : 0.5), m.width * sc, m.height * sc);
   }
   const dimAll = (a) => { if (a > 0.01) { g.fillStyle = `rgba(6,10,16,${a})`; g.fillRect(-120, -120, W0 + 240, H + 240); } };
 
   // ---------------------------------------------------------------- people on the roof
   function auctioneer() {
-    const ph = S.phase; let k = 'auc-left'; let y = 0; let r = 0; const x = W0 * (ph === 'AUCTION' ? 0.655 : 0.455); const talk = hostSay() ? Math.abs(Math.sin(T * 13)) * 9 : 0; const a = ago('phase'); let h = 338; const rise = (d = 0) => (1 - back(seg(a, d, d + 0.35))) * 420;
+    const ph = S.phase; let k = 'auc-left'; let y = 0; let r = 0; const x = W0 * (ph === 'AUCTION' ? 0.655 : ['INTRO', 'LOCKER', 'PEEK'].includes(ph) ? 0.57 : 0.455); const talk = hostSay() ? Math.abs(Math.sin(T * 13)) * 9 : 0; const a = ago('phase'); let h = 338; const rise = (d = 0) => (1 - back(seg(a, d, d + 0.35))) * 420;
     if (ph === 'INTRO') { k = Math.floor(T / 1.6) % 2 ? 'auc-right' : 'auc-left'; y = rise(0.5); } else if (ph === 'LOCKER') { if (S.step === 'deal') return; k = 'auc-left'; y = E.prevYard ? 0 : rise(0.1); } else if (ph === 'PEEK') { k = Math.floor(T / 3) % 2 ? 'auc-right' : 'auc-left'; }
     else if (ph === 'AUCTION') {
       const s = st(); if (s) { const q = T - E.slam; k = 'auc-wow'; y = eo(seg(q, 0.75, 1.15)) * 420 - hop(q, 0.45, 0.3, 30); } else if (A?.done && A.leader) { const q = ago('sold'); if (A.alone || q > 0.05) { k = 'auc-slam'; y = hop(q, 0, 0.2, -14); } if (q > 1.4) k = 'auc-sweat'; } else { const li = A?.leader ? idx(A.leader) : -1; const G = geo(); k = li < 0 ? 'auc-right' : G.x(li) < x ? 'auc-left' : 'auc-right'; y = (1 - back(seg(ago('resume'), 0, 0.35))) * 420 - hop(ago('anybid'), 0, 0.28, 28); if (A?.calls === 2) { k = 'auc-raise'; r = Math.sin(T * 30) * 0.012; } else if (A && A.price >= 50000) k = ago('anybid') > 1.2 ? 'auc-sweat' : k; }
@@ -178,7 +177,7 @@ window.BCStage = (() => {
   function sidRoof() {
     const ph = S.phase; const x = W0 * SX(); const h = 430 * U; const base = ROOF + 10; const s = st(); const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 8 : 0;
     const shadow = () => { g.fillStyle = 'rgba(8,12,18,.6)'; g.beginPath(); g.ellipse(x, ROOF + 2, 150 * U, 12, 0, 0, 7); g.fill(); };
-    if (ph === 'LOCKER' && S.step === 'deal') { const a = ago('deal'); shadow(); pic(g, a < 2.4 ? 'sid-cash' : 'sid-point', W0 * 0.5, base - hop(a, 0, 0.3, 40) - Math.abs(Math.sin(a * 9)) * (a < 2.2 ? 12 : 0), h, { f: Math.floor(a * 3.2) % 2 === 1 && a < 2.2 }); return; }
+    if (ph === 'LOCKER' && S.step === 'deal') { const a = ago('deal'); shadow(); pic(g, a < 2.4 ? 'sid-cash' : 'sid-point', W0 * 0.5, base - hop(a, 0, 0.3, 40) - Math.abs(Math.sin(a * 9)) * (a < 2.2 ? 12 : 0), h, { r: a < 2.2 ? Math.sin(a * 10) * 0.05 : 0 }); return; }
     if (ph === 'RESULT' && S.x.shopOpen) { shadow(); pic(g, 'sid-coat', x, base - hop(ago('phase'), 1, 0.3, 40), h, { r: Math.sin(T * 3) * 0.014 }); return; }
     if (ph !== 'AUCTION') return;
     if (s) {
@@ -285,8 +284,8 @@ window.BCStage = (() => {
       sidRoof(); ghostRoof(); puff(g, W0 * SX(), ROOF + 6, seg(ago('slam'), 0.45, 1), 1.2 * U);
     } else if (kind === 'inside') dimAll(0.12); else dimAll(kind === 'end' ? 0.5 : kind === 'repo' ? 0.15 : 0.12);
     if (kind === 'inside') doorRoll();
-    if (kind === 'lane' && ph === 'BACKROOM') { const k = { invite: 'sid-coat', bid: 'sid-cash', none: 'sid-shock', won: 'sid-point' }[S.step] || 'sid-coat'; const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0; if (['invite', 'bid', 'none', 'won'].includes(S.step)) pic(g, k, W0 * (S.step === 'invite' ? 0.5 : 0.8), G.by - 40 - talk - (1 - back(seg(ago('phase'), 0, 0.4))) * -500, 560 * U, { r: Math.sin(T * 1.5) * 0.012 }); }
-    if (kind === 'lane' && ph === 'FINALE') { pic(g, 'crew-stand', W0 * 0.14, H + 30, 640, { r: Math.sin(T * 1.2) * 0.006 }); pic(g, S.x.settled ? 'sid-sack' : 'sid-point', W0 * 0.88, H + 30 - (sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0), 700, { f: !S.x.settled }); }
+    if (kind === 'lane' && ph === 'BACKROOM') { const k = { invite: 'sid-coat', bid: 'sid-cash', none: 'sid-shock', won: 'sid-point' }[S.step] || 'sid-coat'; const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0; if (['invite', 'bid', 'none', 'won'].includes(S.step)) { const sc = Math.max(W0 / 1672, H / 941) * 1.02; const by = (H - 941 * sc) / 2 + 800 * sc; const x = W0 / 2 + (1480 - 836) * sc; const q = 1 - eo(seg(ago('phase'), 0, 0.5)); g.fillStyle = 'rgba(4,6,10,.6)'; g.beginPath(); g.ellipse(x + q * 600, by - 4, 170 * sc, 13 * sc, 0, 0, 7); g.fill(); pic(g, k, x + q * 600, by - talk, 478 * sc, { r: Math.sin(T * 1.5) * 0.012 }); } }
+    if (kind === 'lane' && ph === 'FINALE') { pic(g, 'crew-stand', W0 * 0.14, H + 30, 640, { r: Math.sin(T * 1.2) * 0.006 }); pic(g, S.x.settled ? 'sid-sack' : 'sid-point', W0 * 0.88, H + 30 - (sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0), 700); }
     if (ph === 'FINALE' && S.x.step === 'curse') pic(g, 'doll-grin', W0 * 0.89, H * 0.62 + Math.sin(T * 2) * 26, 520, { r: Math.sin(T * 1.3) * 0.08, ay: 0.5 });
     // the vault: the Appraiser looks, thinks, and reacts
     if (ph === 'REVEAL' && S.locker?.vault && ['check', 'stamp', 'back'].includes(S.step)) {
@@ -397,7 +396,7 @@ window.BCStage = (() => {
   }
   function init(o) {
     if (running) return; running = true; cv = o.canvas; tcv = o.toon; g = cv.getContext('2d'); tg = tcv.getContext('2d'); tcv.style.display = 'none'; hostSay = o.hostSay || hostSay; sidSay = o.sidSay || sidSay;
-    Object.entries({ 'bc-yard2': 1, 'bc-unit': 1, 'bc-backroom': 1, 'bc-door': 1, 'bc-repo2': 1, 'bc-caught2': 1  }).forEach(([k]) => load(k, W.img(k) || `/assets/img/${k}.webp`)); NEED.forEach((k) => load(k)); setTimeout(() => LATER.forEach((k) => load(k)), 1500);
+    Object.entries({ 'bc-yard3': 1, 'bc-unit': 1, 'bc-backroom2': 1, 'bc-door': 1, 'bc-repo2': 1, 'bc-caught2': 1  }).forEach(([k]) => load(k, W.img(k) || `/assets/img/${k}.webp`)); NEED.forEach((k) => load(k)); setTimeout(() => LATER.forEach((k) => load(k)), 1500);
     size(); addEventListener('resize', () => { size(); SP.clear(); }); document.fonts?.ready?.then(() => SP.clear()); [["20px 'Ultra'"], ["800 20px 'Barlow Semi Condensed'"]].forEach(([f]) => document.fonts?.load?.(f).then(() => SP.clear()).catch(() => {})); loop();
   }
   return { init, state, auc: (a) => setA(a, false), E, busy: () => !!cur || queue.length > 0, play: (t) => queue.push(t) };

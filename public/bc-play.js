@@ -71,7 +71,7 @@
   };
   const WHEN = { xray: 'Use it while you peek', tip: 'Use it while you peek', plant: 'Use it while you peek', freeze: 'Use it while you bid', phantom: 'Use it while you bid', steal: 'Use it right after SOLD', tax: 'Use it after the door opens', swap: 'Use it after the door opens', appraise: 'Use it after the door opens', curse: 'Use it after the door opens', lock: 'Works by itself. Just keep it.' };
   const TARGET = { freeze: 1, curse: 1 };
-  const art = (k, cls = '') => `<img class="cut ${cls}" src="/assets/bc/art/${k}.webp" alt="">`;
+  const art = (k, cls = '') => `<img class="cut ${cls}" src="/assets/bc/art/${k}.webp?v=2" alt="">`;
   const THING = { torch: ['flashlight', 'p-torch', 'You can barely see when you peek'], wallet: ['wallet', 'p-wallet', 'You can hold only 1 power card'], van: ['van keys', 'p-keys', 'You pay 10% extra on every locker'] };
   const photo = (img) => (img ? (/^(https?:)?\//.test(img) ? img : `/assets/bc/items/${img}.webp`) : null);
   const pic = (it) => (photo(it.img) ? `<img src="${esc(photo(it.img))}" alt="" referrerpolicy="no-referrer">` : `<span class="noph">${CATS[it.cat] || '📦'}</span>`);
@@ -118,7 +118,7 @@
     const v = k.pick ? k.pick[m.id] : said && said.key === key ? said.v : null;
     if (k.step !== 'ask' || k.done.includes(m.id)) return `<div class="stake">${head}<h2>${v === 'in' ? "You're IN" : v === 'out' ? "You're OUT" : 'Locked in'}</h2><p>${k.step === 'ask' ? 'Keep it secret.' : 'Watch the TV.'}</p></div>`;
     return `<div class="stake">${head}<p>${other ? `He already has your ${THING[k.k][0]}. ` : ''}Bet your <b>${thing}</b> to stay in?<span class="secs" data-stk="${k.until || S.endsAt || 0}"></span></p>
-      <button class="btn inbtn" data-a="stake" data-v="in">IN<small>Win: you keep it. Lose: Sid keeps it.<br>${why}.</small></button><button class="btn outbtn" data-a="stake" data-v="out">OUT<small>Your ${thing} is safe. No more bids.</small></button></div>`;
+      <button class="btn inbtn" data-a="stake" data-v="in">IN<small>Win: you keep it. Lose: Sid keeps it.<br>${why}.</small></button><button class="btn outbtn" data-a="stake" data-v="out">OUT<small>Your ${thing} ${/s$/.test(thing) ? 'are' : 'is'} safe. No more bids.</small></button></div>`;
   }
   function paddle() {
     const a = AUC; const m = me(); if (!a) return '';

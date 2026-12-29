@@ -80,7 +80,7 @@
   const itemCard = (it, i, cls = '') => `<div class="item r-${it.rar} ${it.back ? 'back' : ''} ${it.legend ? 'one' : ''} ${it.swapped ? 'swapped' : ''} ${cls}" style="--r:${rot(i)}deg;--i:${i}"><div class="ph">${pic(it)}</div><div class="nm">${esc(it.name)}</div><div class="tag">${tagFor(it)}</div>${it.legend ? '<em class="onebadge">One of a kind</em>' : ''}${it.was ? `<em class="wasbadge">Looked like: ${esc(it.was)}</em>` : ''}${it.swapped ? '<em class="stamp sw">Swapped</em>' : it.worth && !it.pending ? `<em class="stamp ${it.fake ? 'fk' : 're'}">${it.fake ? 'Fake' : 'Real'}</em>` : ''}</div>`;
   // the vault: small treasures in a row, the one being checked up close
   const small = (it, cls = '') => `<div class="vs ${cls} ${it.pending || it.value == null ? '' : it.fake ? 'fake' : 'real'}"><img src="${esc(photo(it.img))}" alt=""><b>${it.value == null ? num(it.worth) : num(it.value)}</b></div>`;
-  const ART = '/assets/bc/art/'; const cut = (k, cls = '') => `<img class="cut ${cls}" src="${ART}${k}.webp" alt="">`; const hero = (p, cls = '') => cut(`c${String(p.bust).padStart(2, '0')}`, `hero ${cls}`);
+  const ART = '/assets/bc/art/'; const cut = (k, cls = '') => `<img class="cut ${cls}" src="${ART}${k}.webp?v=2" alt="">`; const hero = (p, cls = '') => cut(`c${String(p.bust).padStart(2, '0')}`, `hero ${cls}`);
   const cardArt = (k) => (W.img(`bc-pc-${k}`) ? `<img class="full" src="${W.img(`bc-pc-${k}`)}" alt="${esc(CARD[k]?.[0] || '')}">` : `<div class="cemo">${CARD[k]?.[1] || '🃏'}</div>`);
 
   // ---------------------------------------------------------------- frame
@@ -96,7 +96,7 @@
   const R = {
     LOBBY() {
       const n = S.players.length;
-      const art = W.img('bc-poster');
+      const art = W.img('bc-poster2');
       const tools = TEST ? `<div class="testbar" id="testbar"><button data-tv="bot">Add a bot</button><button data-tv="fill">Fill to 3</button><button data-tv="nobots">Remove bots</button><button data-tv="start" ${n < 2 ? 'disabled' : ''}>Start</button></div>` : '';
       return `<div class="lobby">
         <div class="lhead">${art ? `<img class="titleart" src="${art}" alt="BID-COIN!">` : '<h1 class="mark">BID-COIN!</h1>'}<p class="strap">Mystery lockers. ${aed(S.rules.start)} each. Richest at the end wins.</p></div>

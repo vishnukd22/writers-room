@@ -201,7 +201,7 @@
     const find = (n) => ['webp', 'png', 'jpg'].map((e) => `${n}.${e}`).find((f) => m.img.includes(f));
     const art = (id, ...names) => { for (const n of names) { const f = find(n); if (f) { document.getElementById(id).innerHTML = `<img class="fill" src="/assets/img/${f}" alt="" aria-hidden="true"><img class="art" src="/assets/img/${f}" alt="">`; return; } } };
     const icon = (id, n) => { const f = find(n); if (f) document.getElementById(id).innerHTML = `<img src="/assets/img/${f}" alt="">`; };
-    art('aBC', 'bc-poster'); art('aPK', 'pk-title'); art('aLG', 'lg-title'); art('aMN', 'mn-title'); art('aSG', 'sg-logo'); art('aNTD', 'ntd-logo');
+    art('aBC', 'bc-poster2'); art('aPK', 'pk-title'); art('aLG', 'lg-title'); art('aMN', 'mn-title'); art('aSG', 'sg-logo'); art('aNTD', 'ntd-logo');
     icon('iBC', 'gn-icon-bc'); icon('iPK', 'gn-icon-pk'); icon('iLG', 'gn-icon-lg'); icon('iMN', 'gn-icon-mn'); icon('iSG', 'gn-icon-sg'); icon('iNTD', 'gn-icon-ntd');
     const tracks = ['gn-menu.mp3', 'gn-menu-2.mp3', 'gn-menu-3.mp3', 'gn-menu-4.mp3', 'gn-menu-5.mp3', 'gn-menu-6.mp3', 'gn-menu-7.mp3', 'gn-menu-8.mp3', 'gn-menu-9.mp3'].filter((f) => (m.music || []).includes(f));
     startMusic(tracks.length ? tracks : ['ntd-lobby.mp3'].filter((f) => (m.music || []).includes(f)));
