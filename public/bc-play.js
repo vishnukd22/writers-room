@@ -286,10 +286,13 @@
   }
   const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 >= 11 && n % 100 <= 13) ? 0 : n % 10] || 'th'}`;
 
+  // the Lock works by itself, so there is no button for it. This line says it is there
+  function lockLine() { if (!['LOCKER', 'PEEK', 'AUCTION', 'BET', 'AFTER'].includes(S.phase) || !(me()?.hand || []).some((c) => c.k === 'lock')) return ''; if (S.phase === 'LOCKER' && me().newCard === 'lock') return ''; return `<div class="lockline">${art('p-lock')}<span><b>Your Lock is on</b>It blocks the next card a rival plays on you.</span></div>`; }
+
   function hudHtml() {
     const m = me();
     const own = m.own || {};
-    return `<div class="who" style="--c:${m.color}">${W.bust(m, 'sm')}<b>${esc(m.name)}</b></div><div class="own">${Object.keys(THING).map((k) => `<span class="${own[k] ? '' : 'no'}">${art(THING[k][1])}</span>`).join('')}</div><div class="money">${num(m.cash)}${m.debt ? `<small>Owes ${num(m.debt)}</small>` : ''}</div><button class="hcards" data-a="drawer" aria-label="Your cards">${m.hand.length ? m.hand.map((c) => `<i class="c-${CARD[c.k][1]}"></i>`).join('') : '<i class="none"></i>'}</button>`;
+    return `<div class="who" style="--c:${m.color}">${W.bust(m, 'sm')}<b>${esc(m.name)}</b></div><div class="own">${Object.keys(THING).map((k) => `<span class="${own[k] ? '' : 'no'}">${art(THING[k][1])}</span>`).join('')}</div><div class="money">${num(m.cash)}${m.debt ? `<small>Owes ${num(m.debt)}</small>` : ''}</div><button class="hcards" data-a="drawer" aria-label="Your cards">${m.hand.length ? m.hand.map((c) => `<i class="c-${CARD[c.k][1]}">${c.k === 'lock' ? art('p-lock') : ''}</i>`).join('') : '<i class="none"></i>'}</button>`;
   }
   function drawerHtml() {
     const m = me();
@@ -308,7 +311,7 @@
     document.body.dataset.phase = S.phase;
     mount(hud, hudHtml());
     if (!drawer.hidden) mount(drawer, drawerHtml());
-    const [key, html] = (R[S.phase] || (() => ['x', '']))();
+    const [key, html0] = (R[S.phase] || (() => ['x', '']))(); const html = html0 + lockLine();
     if (key !== screenKey) { screenKey = key; main.innerHTML = html; main.__html = html; main.__skel = skeleton(main); main.classList.remove('in'); void main.offsetWidth; main.classList.add('in'); }
     else if (main.__html !== html) {
       // patch the parts with an id in place; if anything else changed, redraw the lot

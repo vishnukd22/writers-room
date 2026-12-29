@@ -291,3 +291,5 @@ body.vaultpeek #caption { bottom: calc(var(--roof) - 3.4rem); }
 .item { background: linear-gradient(transparent 70%, rgba(120,72,26,.28)), #EFE3C8; } 
 body[data-phase="AUCTION"] #caption:not([data-who="sid"]), body[data-step="plant"] #caption { display: none; }
 .chip { background: var(--receipt); color: #0c141c; font-weight: 700; text-shadow: none; } .chip.won { background: #23B26D; color: #0c141c; }
+
+.tlock { display: flex; align-items: center; gap: 1rem; width: max-content; margin: 0 auto; padding: .5rem 1.4rem; background: var(--receipt); border: .28rem solid #0c141c; font-size: 1.55rem; color: #0c141c; } .tlock .cut { height: 3.4rem; width: auto; } .tlock b { font-family: var(--sign); font-weight: 400; text-transform: uppercase; }

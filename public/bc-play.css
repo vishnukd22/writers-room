@@ -231,3 +231,8 @@ body { background: linear-gradient(rgba(12,16,21,.8), rgba(12,16,21,.93)), url(/
 .status.none, .status:not([style]):not(.win) { background: #2E3746; color: var(--receipt); }
 .person > *:first-child, .person .bust { flex: none; aspect-ratio: 1; object-fit: cover; }
 .invite > *:first-child { flex: none; width: 2.8rem; height: 2.8rem; aspect-ratio: 1; }
+
+/* the Lock: always in view while you hold one */
+.lockline { display: flex; align-items: center; gap: .7rem; margin: .9rem auto 0; padding: .5rem .8rem; background: var(--steel); border: 2px solid #8C96A8; border-radius: 4px; text-align: left; font-size: .9rem; color: var(--receipt); }
+.lockline .cut { height: 2.4rem !important; width: auto !important; margin: 0; flex: none; } .lockline b { display: block; font-size: 1rem; color: #fff; }
+.hcards i .cut { height: 100% !important; width: 100% !important; object-fit: contain; margin: 0; }
