@@ -96,7 +96,7 @@
   const R = {
     LOBBY() {
       const n = S.players.length;
-      const art = W.img('bc-cover');
+      const art = W.img('bc-poster');
       const tools = TEST ? `<div class="testbar" id="testbar"><button data-tv="bot">Add a bot</button><button data-tv="fill">Fill to 3</button><button data-tv="nobots">Remove bots</button><button data-tv="start" ${n < 2 ? 'disabled' : ''}>Start</button></div>` : '';
       return `<div class="lobby">
         <div class="lhead">${art ? `<img class="titleart" src="${art}" alt="BID-COIN!">` : '<h1 class="mark">BID-COIN!</h1>'}<p class="strap">Mystery lockers. ${aed(S.rules.start)} each. Richest at the end wins.</p></div>
@@ -193,7 +193,7 @@
   let lastKey = '';
   function render() {
     if (!S) return;
-    document.body.dataset.phase = S.phase;
+    document.body.dataset.phase = S.phase; document.body.dataset.step = S.step || '';
     document.body.classList.toggle('yard', YARD.includes(S.phase)); document.body.classList.toggle('vaultpeek', S.phase === 'PEEK' && !!S.locker?.vault); mount(top, topBar());
     const html = (R[S.phase] || (() => ''))();
     const key = `${S.phase}|${S.locker?.n || 0}|${S.phase === 'BET' || S.phase === 'BACKROOM' ? S.step : ''}|${S.phase === 'FINALE' ? `${S.x.step}${S.x.box?.name || ''}${S.x.who || ''}` : ''}|${S.phase === 'TUTORIAL' ? S.x.slide : ''}`;

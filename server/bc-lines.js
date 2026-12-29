@@ -26,7 +26,7 @@ const SAY = {
   aiLegend: '[gasps] {item}! I have never seen one of those. Ever!',
   cursed: ['Oh no. {item}. That one is cursed.', '[nervously] {item}. Nobody wants that. It costs you at the end.'],
   sealed: 'A {item}! Sealed tight. We open it at the very end.',
-  plant: 'Hold on. Where is the {item} everyone saw? It was planted by {name}!',
+  plant: "[suspicious] Hold on. That was never in here! Somebody planted it!",
   disaster: ['[gasps] Wait. That is not a {look}. That is a {item}! That will cost you AED {cost}.', 'Oh dear. Oh dear oh dear. {item}. The bill? AED {cost}.', '[nervously] Everyone step back. {item}. That is an AED {cost} problem.'],
   disasterPct: ['[gasps] {item}! That takes {pct} percent of everything you have. Gone.', 'Oh no. {item}. Say goodbye to {pct} percent of your cash.'],
   car: ['[gasps] There is a car back there! {item}!', 'Is that... a whole car? {item}!'],

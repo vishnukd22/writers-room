@@ -239,7 +239,7 @@ class BidCoin {
     if (n < MIN) return { error: `BID-COIN! needs at least ${MIN} players${this.test ? '. Add some bots on the TV.' : ''}` };
     this.reset(); photos.scanLocal();
     this.players.forEach((p) => { Object.assign(p, this.fresh()); p.hand = [this.drawCard()]; });
-    this.soldFor = []; this.buildLockers();
+    this.soldFor = []; this.plantDealt = false; this.buildLockers();
     const g = ++this.runId;
     this.startWatchdog(g);
     this.run(g).catch((e) => { if (!(e instanceof Cancelled)) { console.error('bc run error', e); this.setPhase('END', { step: 'ranks', ...this.ranking() }); } });
@@ -257,12 +257,15 @@ class BidCoin {
   handLimit(p) { return p.own.wallet ? HAND : HAND_POOR; }
   // before every locker, Sid throws everyone one card. That's the only way to get them.
   dealCards() {
+    // every game gets at least one Plant: if nobody has one by the third locker, someone is about to
+    const lucky = !this.plantDealt && this.li >= 1 && this.plantTarget() ? pick(this.players.filter((p) => p.hand.length < this.handLimit(p))) : null;
     for (const p of this.players) {
       p.newCard = null; if (p.hand.length >= this.handLimit(p)) { p.newCard = 'full'; continue; }
       // early on, not two of the same
       let c = this.drawCard(); for (let i = 0; i < 4 && p.hand.some((h) => h.k === c.k); i++) c = this.drawCard();
-      if (this.li === this.lockers.length - 1 && c.k === 'plant') c = { ...c, k: 'tip' }; // nothing left to plant in
-      p.hand.push(c); p.newCard = c.k;
+      if (p === lucky) c = { ...c, k: 'plant' };
+      if (!this.plantTarget() && c.k === 'plant') c = { ...c, k: 'tip' }; // nothing left to plant in
+      p.hand.push(c); p.newCard = c.k; if (c.k === 'plant') this.plantDealt = true;
     }
   }
   takeCard(p, k) { const i = p.hand.findIndex((c) => c.k === k); if (i < 0) return false; p.hand.splice(i, 1); p.played++; return true; }
@@ -845,8 +848,8 @@ class BidCoin {
     }
     // the plants: things people "saw" that were never there
     for (const pl of lk.plants) {
-      lk.plantShown = (lk.plantShown || 0) + 1; this.d = { step: 'plant' }; this.sync(); this.sfx('bc-plant');
-      await this.say(g, fill(L.SAY.plant, { item: pl.item.name, name: this.nameOf(pl.by) }));
+      lk.plantShown = (lk.plantShown || 0) + 1; this.d = { step: 'plant' }; this.splashOut('plant', pl.by, { item: pl.item.name, img: PH(pl.item.img) }, true);
+      await this.say(g, fill(L.SAY.plant, { item: pl.item.name, name: this.nameOf(pl.by) })); await this.toonsDone(g);
     }
     // cursed things go home with the owner straight away, so they can be passed on
     const owner = this.P(lk.owner);
@@ -1272,7 +1275,7 @@ class BidCoin {
           if (low.has(b.id) && !this.synOf(b.id) && Math.random() < 0.35) { const mates = this.players.filter((p) => p !== b && low.has(p.id) && !this.synOf(p.id)); if (mates.length) this.synInvite(b, pick(mates).id); }
         }, 0.6);
         if (this.canLoan(b) && Math.random() < Number(process.env.BC_BOT_LOAN ?? 0.6)) go(() => { if (this.canLoan(b)) this.takeLoan(b); }, 0.3);
-        go(() => { if (has('xray') && Math.random() < 0.5) this.playCard(b, 'xray'); if (has('tip') && Math.random() < 0.5) this.playCard(b, 'tip'); if (has('plant') && Math.random() < 0.35) this.playCard(b, 'plant'); this.act(b.id, { type: 'ready' }); }, 1.5);
+        go(() => { if (has('xray') && Math.random() < 0.5) this.playCard(b, 'xray'); if (has('tip') && Math.random() < 0.5) this.playCard(b, 'tip'); if (has('plant') && Math.random() < 0.8) this.playCard(b, 'plant'); this.act(b.id, { type: 'ready' }); }, 1.5);
       }
       if (this.phase === 'BET' && this.d.step === 'bet' && lk) {
         go(() => {

@@ -208,7 +208,6 @@ html { font-synthesis: style; } /* never fake a bold: the display fonts only com
 /* ---------------------------------------------------------------- the animated yard, and everything that sits on it */
 #yardcv, #toon { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
 #yardcv { z-index: 0; } #toon { z-index: 20; }
-#grunge { position: fixed; inset: 0; z-index: 25; pointer-events: none; background: url(/assets/bc/art/grunge.webp) center / 100% 100%; }
 #app { grid-template-rows: auto 1fr; padding: 1.9rem 2.4rem 1.4rem; }
 body[data-phase="LOBBY"] #app, body[data-phase="REVEAL"] #app, body[data-phase="AFTER"] #app, body[data-phase="BACKROOM"] #app { padding-bottom: calc(var(--row, 32vh) + .4rem); }
 #gn-code { display: none; }
@@ -216,7 +215,7 @@ body[data-phase="LOBBY"] #app, body[data-phase="REVEAL"] #app, body[data-phase="
 #top { padding-top: .5rem; } .code small { color: var(--receipt); font-weight: 700; font-size: 1rem; }
 .lnum b { font-family: var(--sign); text-transform: uppercase; font-weight: 400; background: var(--hazard); color: var(--ink); padding: .25rem 1rem; text-shadow: none; border: .22rem solid #0c141c; transform: rotate(-.6deg); font-size: 1.35rem; margin: 0; }
 /* painted planks, not soft panels: hard edges, thick ink, printed dots */
-.say, .lede, .strap, .tnote, .count, .hint, .meter, .afterbar, .backhint, .spot .line { --p: var(--receipt); background: radial-gradient(rgba(12,20,28,.17) 24%, transparent 26%) 0 0 / .5rem .5rem, var(--p) !important; color: #0c141c !important; border: .26rem solid #0c141c; border-radius: 3px !important; box-shadow: .3rem .35rem 0 rgba(6,10,15,.6); text-shadow: none !important; padding: .35rem 1rem !important; font-weight: 700; }
+.say, .lede, .strap, .tnote, .count, .hint, .meter, .afterbar, .backhint, .spot .line { --p: var(--receipt); background: linear-gradient(90deg, transparent, var(--p) 9% 91%, transparent), url(/assets/bc/art/grit.webp) 30% 40% / 60rem auto, var(--p) !important; color: #0c141c !important; border: .26rem solid #0c141c; border-radius: 3px !important; box-shadow: .3rem .35rem 0 rgba(6,10,15,.6); text-shadow: none !important; padding: .35rem 1rem !important; font-weight: 700; }
 .say { --p: var(--hazard); font-weight: 400; transform: rotate(-1deg); font-size: 2.7rem; padding: .5rem 1.4rem !important; }
 .count, .hint { font-size: 1.15rem; box-shadow: none; } .timer { height: 1rem; border-radius: 0; border: .22rem solid #0c141c; background: #2a3441; }
 .mark { font-size: 7rem; -webkit-text-stroke: 1.6rem #0c141c; paint-order: stroke fill; text-shadow: none; }
@@ -286,3 +285,9 @@ body[data-phase="REVEAL"] #caption, body[data-phase="AFTER"] #caption, body[data
 .item .stamp.fk, .item .stamp.re { top: 52%; font-size: calc(var(--w) * .2); width: auto; border-width: .3rem; padding: 0 .6rem .2rem; } .stamp.fk { color: #D8232A; } .stamp.re { color: #0E7C4A; } .item.r-q { --tagc: #39414F; }
 .reveal .grid .stamp.fk, .reveal .grid .stamp.re { font-size: calc(var(--w) * .15); }
 body.vaultpeek #caption { bottom: calc(var(--roof) - 3.4rem); }
+
+/* the filter is gone: the dirt is in the places and on the paint, never over the words */
+#app { padding: 1.3rem 1.8rem 1.1rem; }
+.item { background: linear-gradient(transparent 70%, rgba(120,72,26,.28)), #EFE3C8; } 
+body[data-phase="AUCTION"] #caption:not([data-who="sid"]), body[data-step="plant"] #caption { display: none; }
+.chip { background: var(--receipt); color: #0c141c; font-weight: 700; text-shadow: none; } .chip.won { background: #23B26D; color: #0c141c; }

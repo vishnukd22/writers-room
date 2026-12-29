@@ -9,7 +9,7 @@ window.BCStage = (() => {
   // ---------------------------------------------------------------- pictures
   const I = {};
   function load(k, src) { if (I[k]) return I[k]; const m = new Image(); m.decoding = 'async'; m.onload = () => { m.ok = true; }; m.src = src || `${ART}${k}.webp`; I[k] = m; return m; }
-  const NEED = ['b-booth', 'p-torch', 'p-wallet', 'p-keys', 'p-paddle', 'p-tag', 'p-ice', 'p-note', 'p-coins', 'p-specs', 'auc-left', 'auc-right', 'auc-raise', 'auc-slam', 'auc-sweat', 'auc-wow', 'sid-coat', 'sid-shout', 'sid-sack', 'sid-point', 'sid-shock', 'sid-cash', 'gho-bid', 'gho-fly', 'gho-laugh'];
+  const NEED = ['grit', 'b-booth', 'p-torch', 'p-wallet', 'p-keys', 'p-paddle', 'p-tag', 'p-ice', 'p-note', 'p-coins', 'p-specs', 'auc-left', 'auc-right', 'auc-raise', 'auc-slam', 'auc-sweat', 'auc-wow', 'sid-coat', 'sid-shout', 'sid-sack', 'sid-point', 'sid-shock', 'sid-cash', 'gho-bid', 'gho-fly', 'gho-laugh'];
   const LATER = ['b-junk', 'b-loot', 'b-van', 'rac-run', 'rac-pull', 'rac-dizzy', 'tax-read', 'tax-lift', 'tax-slam', 'doll-float', 'doll-sit', 'doll-grin', 'app-look', 'app-joy', 'app-yuck', 'mys-bid', 'mys-caught', 'mys-run', 'crew-sofa', 'crew-stand', 'tip-whisper', 'hand-watch', 'p-lock', 'p-unlock', 'p-gavel', 'p-stamp', 'p-sack', 'p-box', 'p-cash'];
   const ITEM = { torch: 'p-torch', wallet: 'p-wallet', van: 'p-keys' }; const THINGS = ['torch', 'wallet', 'van'];
   const face = (p) => load(`c${String(p.bust).padStart(2, '0')}`);
@@ -21,7 +21,7 @@ window.BCStage = (() => {
   // ---------------------------------------------------------------- sprites: anything with dots or thick outlines is drawn once and kept
   const SP = new Map();
   function sprite(key, w, h, draw) {
-    const k = `${key}@${R}`; let s = SP.get(k); if (s) { s.used = T; return s; }
+    const k = `${key}@${R}${I.grit?.ok ? 'g' : ''}`; let s = SP.get(k); if (s) { s.used = T; return s; }
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * R)); c.height = Math.max(1, Math.ceil(h * R)); const x = c.getContext('2d'); x.scale(R, R); draw(x, w, h);
     s = { c, w, h, used: T }; SP.set(k, s);
     if (SP.size > 260) for (const [q, v] of SP) if (T - v.used > 25) SP.delete(q);
@@ -33,12 +33,19 @@ window.BCStage = (() => {
   function text(x, s, px, py, sz, fill = CR, o = {}) { x.save(); x.translate(px, py); if (o.r) x.rotate(o.r); if (o.s) x.scale(o.s, o.s); if (o.max) sz = fit(x, s, sz, o.max, o.f); x.font = font(sz, o.f); x.textAlign = o.al || 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; if (o.sh) { x.fillStyle = o.sh; x.fillText(s, sz * 0.055, sz * 0.045); } if (o.st !== 0) { x.strokeStyle = o.stc || INK; x.lineWidth = o.st || sz * 0.22; x.strokeText(s, 0, 0); } x.fillStyle = fill; x.fillText(s, 0, 0); x.restore(); }
   const M = document.createElement('canvas').getContext('2d'); const measure = (s, sz, f) => { M.font = font(sz, f); return M.measureText(s).width; };
   function plankPath(x, w, h) { const e = (a, b) => Math.sin(a * 12.9 + b * 7.1) * 2.6; x.beginPath(); const N = Math.max(4, Math.round(w / 42)); for (let i = 0; i <= N; i++) x.lineTo(-w / 2 + (w * i) / N, -h / 2 + e(i, 1)); for (let i = 0; i <= 5; i++) x.lineTo(w / 2 + e(i, 2), -h / 2 + (h * i) / 5); for (let i = N; i >= 0; i--) x.lineTo(-w / 2 + (w * i) / N, h / 2 + e(i, 3)); for (let i = 5; i >= 0; i--) x.lineTo(-w / 2 + e(i, 4), -h / 2 + (h * i) / 5); x.closePath(); }
+  // rust and scratches in the paint itself. They fade out towards the middle, so the words on top stay clean
+  function worn(x, x0, y0, w, h, seed = 0, a = 1, clear = 1) {
+    const m = I.grit; if (!m?.ok || w < 4 || h < 4) return; const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); const z = c.getContext('2d'); const ox = (seed * 173) % 500; const oy = (seed * 97) % 200;
+    for (let i = -ox; i < w; i += m.width) for (let j = -oy; j < h; j += m.height) z.drawImage(m, i, j);
+    if (clear) { z.globalCompositeOperation = 'destination-out'; z.translate(w / 2, h / 2); z.scale(w / 2, h / 2); const r = z.createRadialGradient(0, 0, 0.35, 0, 0, 1.12); r.addColorStop(0, 'rgba(0,0,0,.92)'); r.addColorStop(0.5, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); z.fillStyle = r; z.fillRect(-1, -1, 2, 2); }
+    x.save(); x.globalAlpha *= a; x.drawImage(c, x0, y0); x.restore();
+  }
   // a painted plank with words on it
   function plate(s, sz, fill, col = INK, o = {}) {
     const f = o.f; const max = o.max || 1700; const tw = Math.min(max, measure(s, sz, f)); const w = Math.max(o.w || 0, tw + sz * (o.pad ?? 1.1)); const h = sz * (o.h || 1.55); const m = 26;
     return sprite(`pl|${s}|${sz}|${fill}|${col}|${f}|${w | 0}|${o.sh || ''}`, w + m * 2, h + m * 2, (x) => {
       x.translate(w / 2 + m, h / 2 + m); plankPath(x, w, h); x.save(); x.translate(8, 10); x.fillStyle = 'rgba(6,10,15,.55)'; x.fill(); x.restore(); x.fillStyle = fill; x.fill(); x.strokeStyle = INK; x.lineWidth = cl(sz * 0.12, 4, 9); x.stroke();
-      x.save(); x.clip(); dots(x, -w / 2, -h / 2, w, h, 'rgba(12,20,28,.26)', 9, (u, v) => Math.max(0, (v - 0.45) * 4.6)); if (h > 60) { x.fillStyle = INK; for (const a of [-1, 1]) for (const b of [-1, 1]) { x.beginPath(); x.arc(a * (w / 2 - 17), b * (h / 2 - 15), 4.5, 0, 7); x.fill(); } } x.restore();
+      x.save(); x.clip(); dots(x, -w / 2, -h / 2, w, h, 'rgba(12,20,28,.26)', 9, (u, v) => Math.max(0, (v - 0.45) * 4.6)); worn(x, -w / 2, -h / 2, w, h, s.length + (sz | 0)); if (h > 60) { x.fillStyle = INK; for (const a of [-1, 1]) for (const b of [-1, 1]) { x.beginPath(); x.arc(a * (w / 2 - 17), b * (h / 2 - 15), 4.5, 0, 7); x.fill(); } } x.restore();
       text(x, s, 0, sz * 0.03, sz, col, { f, st: 0, max: tw + 1, sh: o.sh });
     });
   }
@@ -70,7 +77,8 @@ window.BCStage = (() => {
     const own = p.own || {}; const w = Math.round(G.w); const h = Math.round(G.h);
     return sprite(`bo|${S.phase === 'LOBBY' ? 1 : 0}|${p.id}|${p.name}|${p.color}|${p.cash}|${p.debt}|${THINGS.map((k) => (own[k] ? 1 : 0)).join('')}|${dark ? 1 : 0}|${small ? 1 : 0}|${win ? 1 : 0}|${w}|${h}|${I['b-booth']?.ok ? 1 : 0}|${ITEM && I['p-keys']?.ok ? 1 : 0}`, w + 8, h + 8, (x) => {
       const m = I['b-booth']; if (m?.ok) x.drawImage(m, 0, 0, w + 8, h * 1.05); else { x.fillStyle = HZ; x.fillRect(0, 0, w + 8, h); }
-      const px = w * 0.16; const py = h * 0.215; const pw = w * 0.7; const ph = h * 0.74; x.fillStyle = win ? '#FFD94A' : p.color; x.fillRect(px, py, pw, ph); dots(x, px, py, pw, ph, 'rgba(12,20,28,.42)', 9, (u, v) => Math.max(0, (v - 0.35) * 4.2)); x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(px, py, pw, ph);
+      x.save(); x.globalCompositeOperation = 'source-atop'; worn(x, 0, 0, w + 8, h * 1.05, hash(p.id), 0.95, 0); x.restore();
+      const px = w * 0.16; const py = h * 0.215; const pw = w * 0.7; const ph = h * 0.74; x.fillStyle = win ? '#FFD94A' : p.color; x.fillRect(px, py, pw, ph); dots(x, px, py, pw, ph, 'rgba(12,20,28,.42)', 9, (u, v) => Math.max(0, (v - 0.35) * 4.2)); worn(x, px, py, pw, ph, hash(p.name), 0.8); x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(px, py, pw, ph);
       const cx = w / 2 + 3;
       if (!small) { const s = Math.min(pw / 3.45, h * 0.25); THINGS.forEach((k, i) => { const ix = cx + (i - 1) * s * 1.12; const iy = py + h * 0.155; const has = own[k]; x.save(); x.translate(ix, iy); x.rotate((i - 1) * 0.04); x.fillStyle = has ? CR : '#141c26'; x.fillRect(-s / 2, -s * 0.56, s, s * 1.12); x.lineWidth = 3.5; x.strokeStyle = has ? INK : GREY; if (!has) x.setLineDash([8, 6]); x.strokeRect(-s / 2, -s * 0.56, s, s * 1.12); x.setLineDash([]); if (has) { const im = I[ITEM[k]]; if (im?.ok) { const q = Math.min((s * 0.86) / im.width, (s * 0.9) / im.height); x.drawImage(im, (-im.width * q) / 2, (-im.height * q) / 2, im.width * q, im.height * q); } } else text(x, 'GONE', 0, 0, s * 0.34, '#FF6A5E', { f: 'Bar', st: 0, r: -0.3 }); x.restore(); }); }
       const ny = small ? py + ph * 0.32 : py + ph * 0.64; const cy = small ? py + ph * 0.72 : py + ph * 0.86;
@@ -104,7 +112,8 @@ window.BCStage = (() => {
     if (b < 0.95 && S.phase === 'AUCTION') { const q = back(seg(b, 0, 0.18)) * (1 - ei(seg(b, 0.62, 0.92))); const side = i >= G.n - 1 || i % 3 === 1 ? -1 : 1; const px = x0 + side * G.w * 0.39; const py = cb - q * 352 * k; pic(g, 'p-paddle', px, py, 172 * k, { ay: 0.4, r: 0.16 * side + Math.sin(T * 20) * 0.03 }); if (q > 0.2) text(g, String(((hash(id) % 89) + 10)), px, py - 10 * k, 58 * k, INK, { st: 0, r: 0.12 * side }); }
     // torches while peeking
     if (S.phase === 'PEEK' && !p.ready && p.own?.torch !== false && !off) { const q = back(seg(ago('phase'), 0.2 + i * 0.05, 0.5 + i * 0.05)); const tx = x0 + G.w * 0.4; const ty = cb - q * 250 * k; const a = -0.9 + Math.sin(T * 1.8 + i * 2.1) * 0.28; g.save(); g.translate(tx, ty); g.rotate(a); g.globalAlpha = 0.34 + 0.05 * Math.sin(T * 9 + i); const b2 = sprite('beam', 460, 260, (z) => { z.beginPath(); z.moveTo(0, 118); z.lineTo(460, 0); z.lineTo(460, 260); z.lineTo(0, 142); z.closePath(); z.clip(); z.fillStyle = 'rgba(245,230,170,.55)'; z.fillRect(0, 0, 460, 260); dots(z, 0, 0, 460, 260, '#FFF3C4', 13, (u) => 6.6 - u * 5); }); g.drawImage(b2.c, 26 * k, -130 * k, 460 * k, 260 * k); g.restore(); pic(g, 'p-torch', tx, ty, 74 * k, { ay: 0.5, r: a }); }
-    const f = faceS(p, Math.round(G.ch), out || off); if (f) stamp(g, f, x, cb + y, { ay: 1, r, sx, sy });
+    const lead = S.phase === 'AUCTION' && A && !A.done && !out && (A.leader === id || (A.team || []).includes(id)); if (lead) { const h = sprite('halo', 420, 420, (z) => { z.translate(210, 210); z.beginPath(); for (let i = 0; i < 32; i++) { const t = (Math.PI * i) / 16; const q = i % 2 ? 128 : 205; z.lineTo(Math.cos(t) * q, Math.sin(t) * q); } z.closePath(); z.fillStyle = HZ; z.fill(); z.lineWidth = 8; z.strokeStyle = INK; z.stroke(); z.clip(); dots(z, -210, -210, 420, 420, 'rgba(12,20,28,.35)', 12, (u, v) => 1 + v * 3); }); stamp(g, h, x0, cb - 190 * k, { s: k * (G.kk < 0.8 ? 0.8 : 0.98), r: T * 0.25 }); }
+    const f = faceS(p, Math.round(G.ch), out || off); if (f) stamp(g, f, x, cb + y, { ay: 1, r, sx: sx * (lead ? 1.07 : 1), sy: sy * (lead ? 1.07 : 1) });
     if (!small && !out && s && (s.step === 'ask' || s.step === 'slam') && T - E.slam > 1.2) for (let j = 0; j < 3; j++) { const q = (T * 1.25 + j * 0.37 + i * 0.21) % 1; drop(g, x + (j - 1) * 80 * k + (j - 1) * q * 46 * k, cb - 300 * k - Math.sin(q * 3) * 40 * k + q * 50 * k, (1 - q) * 1.1 * k); }
     if (sad > 0.05 && sad < 6 && !small) for (const z of [-1, 1]) for (let j = 0; j < 4; j++) { const q = (T * 1.7 + j * 0.25) % 1; drop(g, x + z * (34 + q * 110) * k, cb - 190 * k - Math.sin(q * 3.1) * 60 * k + q * 70 * k, (1 - q * 0.6) * 1.25 * k); }
     // X-ray specs drop on, a whisper in the ear, an ice block
@@ -136,8 +145,8 @@ window.BCStage = (() => {
         if (k.ask.includes(id)) { if (k.pick) { const a = T - (E.show || T) - 0.4 - k.ask.indexOf(id) * 0.55; if (a > 0) return tag(k.pick[id] === 'in' ? 'IN' : 'OUT', k.pick[id] === 'in' ? GRN : GREY, INK, a, sz * 1.15); return tag('...', CR, INK); } if (k.step === 'ask') return tag(k.done.includes(id) ? 'DECIDED' : 'IN OR OUT?', k.done.includes(id) ? CR : HZ, INK, 9, sz * 0.72); return 0; }
       }
       if (isOut(id)) return tag('OUT', GREY, INK); if (teamed && !A?.done && !(A?.team || []).includes(id) && ago(`bid:${id}`) > 1.05) return tag('TEAM', '#B79BFF', INK, 9, sz * 0.8);
-      const b = ago(`bid:${id}`); if (b < 1.05 && E[`inc:${id}`]) text(g, `+${num(E[`inc:${id}`])}`, x, y - 10 - eo(b) * 66, 48 * Math.max(0.75, G.kk) * (b < 0.15 ? back(b / 0.15) : 1), HZ, { r: -0.06 });
-      else if (A && (A.leader === id || (A.team || []).includes(id)) && !A.done) tag(A.team ? 'TEAM LEADS' : 'LEADING', p.color, INK, b - 1.05, sz * 0.86);
+      const b = ago(`bid:${id}`); if (b < 1.05 && E[`inc:${id}`]) text(g, `+${num(E[`inc:${id}`])}`, x, y - 44 - eo(b) * 50, 48 * Math.max(0.75, G.kk) * (b < 0.15 ? back(b / 0.15) : 1), HZ, { r: -0.06 });
+      if (A && (A.leader === id || (A.team || []).includes(id)) && !A.done) tag('WINNING', HZ, INK, b - 0.05, sz * 1.12);
       return 0;
     }
     if (ph === 'BET' && S.step === 'bet') { if (winners().includes(id)) return tag(S.locker.stolen ? 'STOLE IT!' : 'BOUGHT IT', RED, CR, 9, sz * 0.9); if (p.bet) tag((S.locker.betBy || []).includes(id) ? 'BET IN' : 'NO BET', (S.locker.betBy || []).includes(id) ? GRN : GREY, INK, 9, sz * 0.86); }
@@ -148,25 +157,26 @@ window.BCStage = (() => {
   }
 
   // ---------------------------------------------------------------- backgrounds
-  const BG = { yard: 'bc-yard', inside: 'bc-locker', lane: 'bc-lane' }; const bgOf = () => (['REVEAL', 'AFTER'].includes(S.phase) || (S.phase === 'FINALE' && S.x.step !== 'repo') ? 'inside' : S.phase === 'BACKROOM' || (S.phase === 'FINALE' && S.x.step === 'repo') ? 'lane' : 'yard');
+  const BG = { yard: 'bc-yard2', inside: 'bc-unit', lane: 'bc-backroom', repo: 'bc-repo2', caught: 'bc-caught2', end: 'bc-finale' }; const bgOf = () => (['REVEAL', 'AFTER'].includes(S.phase) || (S.phase === 'FINALE' && S.x.step !== 'repo') ? 'inside' : S.phase === 'BACKROOM' || (S.phase === 'FINALE' && S.x.step === 'repo' && !S.x.repo) ? 'lane' : S.phase === 'FINALE' && S.x.step === 'repo' ? 'repo' : 'yard');
   function backdrop(kind, clipRoof) {
     const m = I[BG[kind]]; if (!m || !m.ok) { if (!clipRoof) { g.fillStyle = '#101820'; g.fillRect(-60, -60, W0 + 120, H + 120); } return; }
     if (kind === 'yard') { const s = 1.28; const iw = 1672 * s; g.save(); if (clipRoof) { g.beginPath(); g.rect(-200, ROOF - 4, W0 + 400, H + 200); g.clip(); } else { g.fillStyle = '#0E161D'; g.fillRect(-60, -60, W0 + 120, H + 120); } const top = ROOF - 470 * s - 4; g.drawImage(m, -110, top, iw, 941 * s); const end = top + 941 * s; if (end < H + 10) { g.fillStyle = '#3b434d'; g.fillRect(-60, end - 2, W0 + 120, H - end + 80); } g.restore(); return; }
-    const sc = Math.max(W0 / m.width, H / m.height) * 1.02; g.drawImage(m, (W0 - m.width * sc) / 2, (H - m.height * sc) * (kind === 'inside' ? 0.35 : 0.6), m.width * sc, m.height * sc);
+    const sc = Math.max(W0 / m.width, H / m.height) * 1.02; g.drawImage(m, (W0 - m.width * sc) / 2, (H - m.height * sc) * (kind === 'inside' ? 0.35 : kind === 'yard' ? 0.6 : 0.5), m.width * sc, m.height * sc);
   }
   const dimAll = (a) => { if (a > 0.01) { g.fillStyle = `rgba(6,10,16,${a})`; g.fillRect(-120, -120, W0 + 240, H + 240); } };
 
   // ---------------------------------------------------------------- people on the roof
   function auctioneer() {
-    const ph = S.phase; let k = 'auc-left'; let y = 0; let r = 0; const x = W0 * 0.455; const talk = hostSay() ? Math.abs(Math.sin(T * 13)) * 9 : 0; const a = ago('phase'); let h = 338; const rise = (d = 0) => (1 - back(seg(a, d, d + 0.35))) * 420;
+    const ph = S.phase; let k = 'auc-left'; let y = 0; let r = 0; const x = W0 * (ph === 'AUCTION' ? 0.655 : 0.455); const talk = hostSay() ? Math.abs(Math.sin(T * 13)) * 9 : 0; const a = ago('phase'); let h = 338; const rise = (d = 0) => (1 - back(seg(a, d, d + 0.35))) * 420;
     if (ph === 'INTRO') { k = Math.floor(T / 1.6) % 2 ? 'auc-right' : 'auc-left'; y = rise(0.5); } else if (ph === 'LOCKER') { if (S.step === 'deal') return; k = 'auc-left'; y = E.prevYard ? 0 : rise(0.1); } else if (ph === 'PEEK') { k = Math.floor(T / 3) % 2 ? 'auc-right' : 'auc-left'; }
     else if (ph === 'AUCTION') {
       const s = st(); if (s) { const q = T - E.slam; k = 'auc-wow'; y = eo(seg(q, 0.75, 1.15)) * 420 - hop(q, 0.45, 0.3, 30); } else if (A?.done && A.leader) { const q = ago('sold'); if (A.alone || q > 0.05) { k = 'auc-slam'; y = hop(q, 0, 0.2, -14); } if (q > 1.4) k = 'auc-sweat'; } else { const li = A?.leader ? idx(A.leader) : -1; const G = geo(); k = li < 0 ? 'auc-right' : G.x(li) < x ? 'auc-left' : 'auc-right'; y = (1 - back(seg(ago('resume'), 0, 0.35))) * 420 - hop(ago('anybid'), 0, 0.28, 28); if (A?.calls === 2) { k = 'auc-raise'; r = Math.sin(T * 30) * 0.012; } else if (A && A.price >= 50000) k = ago('anybid') > 1.2 ? 'auc-sweat' : k; }
     } else if (ph === 'RESULT') { const v = S.locker?.result?.profit; y = rise(0.2); k = !S.locker?.result?.owner ? 'auc-left' : v > 0 ? 'auc-wow' : 'auc-sweat'; } else if (ph === 'TAKE') k = 'auc-sweat'; else if (ph === 'BET') { if (S.step === 'none') k = 'auc-sweat'; else return; } else return;
     if (k === 'auc-raise') h = 392; if (y < 400) pic(g, k, x, ROOF + 40 * U + y * U - talk, h * U, { r, ax: k === 'auc-left' ? 0.62 : k === 'auc-right' ? 0.38 : 0.5 });
   }
+  const SX = () => 0.8;
   function sidRoof() {
-    const ph = S.phase; const x = W0 * 0.752; const h = 430 * U; const base = ROOF + 10; const s = st(); const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 8 : 0;
+    const ph = S.phase; const x = W0 * SX(); const h = 430 * U; const base = ROOF + 10; const s = st(); const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 8 : 0;
     const shadow = () => { g.fillStyle = 'rgba(8,12,18,.6)'; g.beginPath(); g.ellipse(x, ROOF + 2, 150 * U, 12, 0, 0, 7); g.fill(); };
     if (ph === 'LOCKER' && S.step === 'deal') { const a = ago('deal'); shadow(); pic(g, a < 2.4 ? 'sid-cash' : 'sid-point', W0 * 0.5, base - hop(a, 0, 0.3, 40) - Math.abs(Math.sin(a * 9)) * (a < 2.2 ? 12 : 0), h, { f: Math.floor(a * 3.2) % 2 === 1 && a < 2.2 }); return; }
     if (ph === 'RESULT' && S.x.shopOpen) { shadow(); pic(g, 'sid-coat', x, base - hop(ago('phase'), 1, 0.3, 40), h, { r: Math.sin(T * 3) * 0.014 }); return; }
@@ -181,34 +191,46 @@ window.BCStage = (() => {
     // before his first line, he slowly rises from behind the roof as the price gets close
     if (A.next) { const q = seg(A.price, A.next.at - 9000, A.next.at); if (q > 0) { g.save(); g.beginPath(); g.rect(0, -200, W0, ROOF + 196); g.clip(); pic(g, 'sid-point', x, base + h * (0.98 - 0.42 * eo(q)) + Math.sin(T * 2) * 4, h); g.restore(); } }
   }
-  function ghostRoof() { if (S.phase !== 'AUCTION' || !A || A.leader !== 'phantom') return; const a = ago('ghost'); const x = W0 * (st() ? 0.53 : 0.62); const y = ROOF - 60 * U + Math.sin(T * 2.6) * 14; if (a < 0.7) { const q = eo(a / 0.7); pic(g, 'gho-fly', mix(-300, x, q), y - 40 - Math.sin(q * 3) * 120, 250 * U, { a: 0.95 }); } else pic(g, A.done ? 'gho-laugh' : 'gho-bid', x, y, 330 * U, { a: 0.95, r: Math.sin(T * 1.7) * 0.05 }); }
+  function ghostRoof() { if (S.phase !== 'AUCTION' || !A || A.leader !== 'phantom') return; const a = ago('ghost'); const x = W0 * (st() ? 0.53 : 0.74); const y = ROOF - 60 * U + Math.sin(T * 2.6) * 14; if (a < 0.7) { const q = eo(a / 0.7); pic(g, 'gho-fly', mix(-300, x, q), y - 40 - Math.sin(q * 3) * 120, 250 * U, { a: 0.95 }); } else pic(g, A.done ? 'gho-laugh' : 'gho-bid', x, y, 330 * U, { a: 0.95, r: Math.sin(T * 1.7) * 0.05 }); }
 
   // ---------------------------------------------------------------- signs and numbers over the yard
+  // the auction board: 1. the price, 2. who is winning, 3. how long is left. Nothing else on it.
+  const BW = 1080; const BH = 432;
+  const boardS = () => sprite('board', BW + 40, BH + 40, (x) => {
+    x.translate(BW / 2 + 20, BH / 2 + 20); plankPath(x, BW, BH); x.save(); x.translate(9, 11); x.fillStyle = 'rgba(4,7,11,.7)'; x.fill(); x.restore(); x.fillStyle = '#0d1319'; x.fill(); x.save(); x.clip(); dots(x, -BW / 2, -BH / 2, BW, BH, 'rgba(120,140,160,.10)', 11, (u, v) => 1 + v * 2.2); worn(x, -BW / 2, -BH / 2, BW, BH, 3, 0.9);
+    x.restore(); plankPath(x, BW, BH); x.strokeStyle = INK; x.lineWidth = 16; x.stroke(); x.strokeStyle = '#8a5a24'; x.lineWidth = 7; x.stroke(); x.fillStyle = '#c98b3c'; for (const a of [-1, 1]) for (const b of [-1, 1]) { x.beginPath(); x.arc(a * (BW / 2 - 24), b * (BH / 2 - 22), 7, 0, 7); x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke(); }
+  });
+  function leaderText() { const nm = (id) => (P(id)?.name || 'SOMEONE').toUpperCase(); if (!A.leader) return A.done ? 'NOBODY BID' : 'NO BIDS YET'; if (A.leader === 'phantom') return A.done ? 'A GHOST GOT IT' : 'A GHOST IS WINNING'; const t = A.team; const w = t ? t.map(nm).join(' + ') : nm(A.leader); return A.done ? (A.alone ? `${w} IS STUCK WITH IT` : `${w} ${t ? 'GET' : 'GETS'} IT`) : `${w} ${t ? 'ARE' : 'IS'} WINNING`; }
   function priceTag() {
     if (S.phase !== 'AUCTION' || !A) return; const s = st(); const q = s ? 1 - eo(seg(T - E.slam, 0.45, 0.7)) : eo(seg(ago('resume'), 0, 0.35)); if (q <= 0) return;
-    const a = ago('anybid'); const v = Math.round(mix(E.oldPrice ?? A.price, A.price, eo(seg(a, 0, 0.25))) / 500) * 500; const hot = A.next && A.price >= A.next.at - 4000 ? 1 : 0;
-    g.save(); g.translate(330, 166 * U - (1 - q) * 380); g.scale(U, U); g.rotate(Math.sin(T * 2.2) * 0.02 + shk(T, T - a, 0.35, 0.03) + hot * Math.sin(T * 40) * 0.006); const z = 1 + 0.14 * hop(a, 0, 0.28, 1); g.scale(z, z);
-    const m = I['p-tag']; if (m?.ok) g.drawImage(m, -300, -168, 600, (600 * m.height) / m.width); text(g, A.leader ? 'HIGHEST BID' : 'STARTS AT', 44, 2, 32, INK, { f: 'Bar', st: 0, r: 0.13 }); text(g, num(v), 38, 78, 84, A.level ? RED : INK, { st: 0, r: 0.13, max: 370 }); g.restore();
-    // the clock: how long until the hammer falls
-    if (!A.done && !s) { const left = cl((A.dl - (performance.now() - A.at)) / Math.max(1, A.win)); const bx = 84; const by = 330 * U - (1 - q) * 460; const w = 500; g.fillStyle = INK; g.fillRect(bx - 5, by - 5, w + 10, 32); g.fillStyle = '#2a3441'; g.fillRect(bx, by, w, 22); g.fillStyle = left < 0.4 ? RED : HZ; g.fillRect(bx, by, w * left, 22); }
-    if (A.next && !s && !A.done) { const y = 388 * U - (1 - q) * 460; const pk = hot ? 1 + Math.sin(T * 9) * 0.03 : 1; const lab = plate(`        SID STOPS YOU AT ${num(A.next.at)}`, 30, hot ? RED : CR, hot ? CR : INK, { f: 'Bar', pad: 1.2 }); stamp(g, lab, 336, y, { s: pk, r: -0.012 }); pic(g, ITEM[A.next.k], 336 - lab.w / 2 + 66, y, 44 * pk, { ay: 0.5 }); }
-    if (A.calls && !A.done && !s && A.leader) { const t = A.calls === 2 ? 'GOING TWICE!' : 'GOING ONCE!'; const c = ago(`call${A.calls}`); stamp(g, burstOf(t, 56, A.calls === 2 ? RED : HZ, A.calls === 2 ? CR : INK), W0 * 0.655, 170 * U, { s: back(seg(c, 0, 0.16)) * U, r: -0.07 + shk(T, T - c, 0.4, 0.04) }); }
+    const a = ago('anybid'); const v = Math.round(mix(E.oldPrice ?? A.price, A.price, eo(seg(a, 0, 0.2))) / 500) * 500; const near = A.next && !A.done && A.price >= A.next.at - 4000; const calls = A.done || !A.leader ? 0 : A.calls || 0;
+    g.save(); g.translate(62 + (BW / 2) * U, 20 * U + (BH / 2) * U - (1 - q) * 560); g.scale(U, U); stamp(g, boardS(), 0, 0);
+    const lab = A.done ? (A.leader ? 'FINAL PRICE' : 'NO SALE') : calls === 2 ? 'GOING TWICE!' : calls === 1 ? 'GOING ONCE!' : A.leader ? 'PRICE NOW' : 'STARTS AT'; const c = ago(`call${calls}`); const loud = calls;
+    text(g, lab, 0, -170, loud ? 62 : 38, calls === 2 ? '#FF5A48' : loud ? HZ : CR, { st: 0, s: calls ? 1 + 0.35 * hop(c, 0, 0.25, 1) : 1, f: loud ? undefined : 'Bar' });
+    const z = 1 + 0.07 * hop(a, 0, 0.28, 1); text(g, num(v), shk(T, T - a, 0.3, 7), -42, 212, a < 0.22 ? '#fff' : HZ, { max: BW - 110, st: 20, s: z, sh: 0 });
+    // who is winning, in their own colour, with their face
+    const L = A.leader && A.leader !== 'phantom' ? P(A.leader) : null; const pop = A.leader ? 1 + 0.04 * hop(a, 0.03, 0.3, 1) : 1; const col = L ? L.color : A.leader ? CR : '#39424f'; const W1 = BW - 90; g.save(); g.translate(0, 107); g.scale(pop, pop);
+    g.fillStyle = INK; g.fillRect(-W1 / 2 - 6, -54, W1 + 12, 108); g.fillStyle = col; g.fillRect(-W1 / 2, -48, W1, 96); const fx = -W1 / 2 + 78; if (L) { const f = faceS(L, 150, false); if (f) { g.save(); g.beginPath(); g.rect(-W1 / 2, -100, 170, 148); g.clip(); stamp(g, f, fx, 62, { ay: 1 }); g.restore(); } } else if (A.leader) pic(g, 'gho-bid', fx, 62, 150);
+    text(g, leaderText(), A.leader ? 72 : 0, 3, 74, A.leader ? INK : CR, { st: 0, max: W1 - (A.leader ? 210 : 60) }); g.restore();
+    if (!A.done) { const left = cl((A.dl - (performance.now() - A.at)) / Math.max(1, A.win)); g.fillStyle = '#2a3441'; g.fillRect(-W1 / 2, 174, W1, 22); g.fillStyle = left < 0.4 ? RED : HZ; g.fillRect(-W1 / 2, 174, W1 * left, 22); }
+    g.restore();
+    if (A.next && !s && !A.done) { const pk = near ? 1 + Math.sin(T * 9) * 0.03 : 1; const b = plate(`        SID STOPS YOU AT ${num(A.next.at)}`, 32, near ? RED : CR, near ? CR : INK, { f: 'Bar', pad: 1.2 }); const y = ROOF - 34 * U + (1 - q) * 200; stamp(g, b, W0 * 0.8, y, { s: pk, r: -0.012 }); pic(g, ITEM[A.next.k], W0 * 0.8 - b.w / 2 + 68, y, 46 * pk, { ay: 0.5 }); }
   }
   const roofSign = (a, t1, t2, o = {}) => { const k = back(seg(a, o.d || 0, (o.d || 0) + 0.3)); const u = o.out != null ? ei(seg(a, o.out, o.out + 0.25)) : 0; const y = mix(-260, o.y ?? 150, k) * U - u * 560; const x = o.x ?? W0 * 0.3; const r = (o.r ?? -0.03) + Math.sin(a * 9) * 0.05 * Math.exp(-a * 2.6); const A1 = plate(t1, o.sz || 88, o.fill || HZ, o.col || INK, { sh: o.sh === undefined ? RED : o.sh, max: o.max || 1000 }); if (t2) { const q = back(seg(a, (o.d || 0) + 0.25, (o.d || 0) + 0.5)); const B = plate(t2, o.sz2 || 44, o.fill2 || CR, o.col2 || INK, { f: 'Bar', max: o.max || 1000 }); stamp(g, B, x, y + mix(20, (o.sz || 88) * 1.28 + (o.sz2 || 44) * 0.2, q) * U, { r: r * 0.4, s: U }); } g.strokeStyle = INK; g.lineWidth = 9; for (const s of [-0.36, 0.36]) { g.beginPath(); g.moveTo(x + s * A1.w * U, -20); g.lineTo(x + s * A1.w * U, y - 40 * U); g.stroke(); } stamp(g, A1, x, y, { r, s: U }); };
   const NAMES = { torch: 'FLASHLIGHTS', wallet: 'WALLETS', van: 'VAN KEYS' };
   function signs() {
-    const ph = S.phase; const lk = S.locker; const a = ago('phase'); const nm = (id) => (id === 'phantom' ? 'NOBODY' : (P(id)?.name || 'SOMEONE').toUpperCase());
+    const ph = S.phase; const lk = S.locker; const a = ago('phase'); if (ph === 'BET' && lk?.caught && a < 2.6) return; const nm = (id) => (id === 'phantom' ? 'NOBODY' : (P(id)?.name || 'SOMEONE').toUpperCase());
     if (ph === 'INTRO') roofSign(a, 'BID-COIN!', `${num(S.rules.start)} EACH. ${S.rules.lockers} LOCKERS.`, { x: W0 * 0.24, sz: 96, y: 150, d: 0.2 });
     if (ph === 'LOCKER' && S.step !== 'deal' && lk) roofSign(a, `LOCKER ${String(lk.n).padStart(2, '0')}`, (lk.origin || '').toUpperCase(), { x: W0 * 0.24, sz: 96, max: 820, fill: lk.special === 'mega' ? '#FFD94A' : HZ });
     if (ph === 'LOCKER' && S.step === 'deal') { roofSign(ago('deal'), 'ONE CARD EACH', 'CHECK YOUR PHONE', { x: W0 * 0.24, sz: 74 }); }
     if (ph === 'PEEK' && lk?.vault) { roofSign(a, 'REAL OR FAKE?', `${lk.vault.length} TREASURES. YOU KNOW ONE SECRET.`, { x: W0 * 0.3, sz: 62, sz2: 32, y: 92 }); clock(W0 * 0.64, 92 * U, 420); return 0; }
     if (ph === 'PEEK' && lk) { const my = lk.special === 'mystery'; roofSign(a, my ? 'NO PEEKING!' : 'PEEK ON YOUR PHONE', my ? 'IT IS A PURE GAMBLE' : `${lk.count} THINGS INSIDE. EVERYONE SEES SOMETHING DIFFERENT.`, { x: W0 * 0.235, sz: my ? 84 : 62, sz2: 33, max: 860 }); clock(W0 * 0.235, 300 * U, 560); cardCall('BLUE CARDS NOW!', 'blue', a); }
     if (ph === 'AUCTION') {
-      const s = st(); if (s) { const q = T - E.slam; if (q < 1.25) { stamp(g, burstOf('SLAM!', 100, RED, CR), W0 * 0.565, 165 * U, { s: back(seg(q, 0.45, 0.6)) * U, r: -0.1 }); } else if (s.step !== 'alone') roofSign(q - 1.2, 'SID WANTS MORE!', `${NAMES[s.k]} ON THE TABLE. IN OR OUT?`, { x: W0 * 0.31, sz: 88, sz2: 45 });
+      const s = st(); if (s) { const q = T - E.slam; if (q < 1.25) { stamp(g, burstOf('SLAM!', 100, RED, CR), W0 * 0.565, 165 * U, { s: back(seg(q, 0.45, 0.6)) * U, r: -0.1 }); } else if (s.step !== 'alone') roofSign(q - 1.2, 'SID WANTS MORE!', `PRICE: ${num(A.price)}. ${NAMES[s.k]} ON THE TABLE.`, { x: W0 * 0.31, sz: 88, sz2: 45 });
         if (s.step === 'ask' && s.until) { const left = Math.ceil((s.until - W.now()) / 1000); if (left > 0) { const f = 1 - (((s.until - W.now()) / 1000) % 1); stamp(g, burstOf(String(left), 104, RED, CR), W0 * 0.625, 330 * U, { s: (f < 0.2 ? back(f / 0.2) : 1) * U * 0.95, r: 0.08 }); } }
         if (s.step === 'alone') { const z = ago('alone'); stamp(g, burstOf(s.leader === 'phantom' ? 'EVERYONE RAN!' : 'LEFT ALONE!', 96, HZ, INK, { max: 760 }), W0 * 0.36, 215 * U, { s: back(seg(z, 0, 0.2)) * U, r: -0.05 }); } }
       else if (A && !A.done && A.n === 0 && ago('phase') < 3.4) cardCall('YELLOW CARDS NOW!', 'yellow', a);
-      if (A?.done && A.leader) { const q = ago('sold'); const k = back(seg(q, 0.05, 0.22)); stamp(g, burstOf('SOLD!', 140, HZ), W0 * 0.51, 240 * U, { s: k * U, r: -0.05 }); const t = A.leader === 'phantom' ? 'TO A GHOST. NOBODY GETS IT.' : `${A.team ? A.team.map(nm).join(' + ') : nm(A.leader)} ${A.alone ? 'IS STUCK WITH IT' : 'GETS THE LOCKER'}`; stamp(g, plate(t, 44, CR, INK, { f: 'Bar', max: 900 }), W0 * 0.51, 392 * U, { s: back(seg(q, 0.3, 0.5)) * U, r: -0.03 }); }
+      if (A?.done && A.leader) { const q = ago('sold'); stamp(g, burstOf('SOLD!', 104, RED, CR), 62 + (BW + 105) * U, 96 * U, { s: back(seg(q, 0.05, 0.22)) * U * 0.9, r: 0.1 }); }
     }
     if (ph === 'RESULT' && lk) {
       const r = lk.result || {}; const up = r.profit > 0; const who = r.syn ? r.syn.map(nm).join(' + ') : r.owner ? nm(r.owner) : null; const last = lk.n >= lk.total;
@@ -225,7 +247,7 @@ window.BCStage = (() => {
   }
   function clock(x, y, w) { if (!S.endsAt) return; const tot = (E.total = E.endsAt === S.endsAt ? E.total : Math.max(1, S.endsAt - W.now())); E.endsAt = S.endsAt; const q = cl((S.endsAt - W.now()) / tot); g.fillStyle = INK; g.fillRect(x - w / 2 - 5, y - 5, w + 10, 28); g.fillStyle = '#2a3441'; g.fillRect(x - w / 2, y, w, 18); g.fillStyle = q < 0.25 ? RED : HZ; g.fillRect(x - w / 2, y, w * q, 18); }
   // "YELLOW CARDS NOW!": three cards of that colour jump up and wobble
-  function cardCall(t, col, a) { const q = back(seg(a, 0.6, 0.85)); if (q <= 0) return; const x = W0 * 0.77; const y = 205 * U; const c = CARDCOL[col]; for (let i = -1; i <= 1; i++) stamp(g, cardBack(c), x + i * 78 * U, y - 30 * U - Math.abs(Math.sin(a * 5 + i)) * 22 * U, { s: 1.25 * q * U, r: i * 0.2 + Math.sin(a * 9 + i) * 0.06 }); stamp(g, plate(t, 44, c, col === 'yellow' ? INK : CR, { max: 640 }), x, y + 92 * U, { s: q * U, r: -0.03 }); }
+  function cardCall(t, col, a) { const q = back(seg(a, 0.6, 0.85)); if (q <= 0) return; const au = S.phase === 'AUCTION'; const x = W0 * (au ? 0.86 : 0.77); const y = (au ? 262 : 205) * U; const c = CARDCOL[col]; for (let i = -1; i <= 1; i++) stamp(g, cardBack(c), x + i * 78 * U, y - 30 * U - Math.abs(Math.sin(a * 5 + i)) * 22 * U, { s: 1.25 * q * U, r: i * 0.2 + Math.sin(a * 9 + i) * 0.06 }); stamp(g, plate(t, 44, c, col === 'yellow' ? INK : CR, { max: 640 }), x, y + 92 * U, { s: q * U * (au ? 0.78 : 1), r: -0.03 }); }
 
   // ---------------------------------------------------------------- bigger moments
   function dealt(G) { if (S.phase !== 'LOCKER' || S.step !== 'deal') return; const a = ago('deal'); pl().forEach((p, i) => { if (p.dealt === false) return; const t0 = 0.35 + i * 0.17; const q = seg(a, t0, t0 + 0.55); if (q <= 0) return; const x1 = G.x(i); const y1 = G.by - 6; const x = mix(W0 * 0.5, x1, eo(q)); const y = mix(ROOF - 190 * U, y1, q) - Math.sin(q * Math.PI) * 220 * U; if (q >= 1 && !E[`dl${i}`]) { E[`dl${i}`] = T; E[`hop:${p.id}`] = T; } stamp(g, cardBack('#3a4656'), x, y - (q >= 1 ? hop(T, E[`dl${i}`] || T, 0.3, 16) : 0), { s: 0.95, r: (1 - q) * 9 + (q >= 1 ? 0.06 * (i % 2 ? 1 : -1) : 0) }); }); }
@@ -257,11 +279,11 @@ window.BCStage = (() => {
     const kind = bgOf(); backdrop(kind); const G = geo();
     const stk = st() ? eo(seg(T - E.slam, 0.45, 0.65)) : 0;
     if (kind === 'yard') {
-      if (stk) { dimAll(stk * 0.42); const sp = sprite(`spot${ROOF}`, 560, ROOF + 60, (x, w, h) => { x.beginPath(); x.moveTo(220, 0); x.lineTo(340, 0); x.lineTo(540, h); x.lineTo(20, h); x.closePath(); x.clip(); x.fillStyle = 'rgba(245,197,24,.22)'; x.fillRect(0, 0, w, h); dots(x, 0, 0, w, h, HZ, 14, (u, v) => 2.2 + v * 3.4); }); g.globalAlpha = stk; g.drawImage(sp.c, W0 * 0.752 - 280, -56, 560, ROOF + 60); g.globalAlpha = 1; }
+      if (stk) { dimAll(stk * 0.42); const sp = sprite(`spot${ROOF}`, 560, ROOF + 60, (x, w, h) => { x.beginPath(); x.moveTo(220, 0); x.lineTo(340, 0); x.lineTo(540, h); x.lineTo(20, h); x.closePath(); x.clip(); x.fillStyle = 'rgba(245,197,24,.22)'; x.fillRect(0, 0, w, h); dots(x, 0, 0, w, h, HZ, 14, (u, v) => 2.2 + v * 3.4); }); g.globalAlpha = stk; g.drawImage(sp.c, W0 * SX() - 280, -56, 560, ROOF + 60); g.globalAlpha = 1; }
       if (['LOBBY', 'END', 'TUTORIAL', 'CAUTION'].includes(ph)) dimAll(ph === 'LOBBY' ? 0.25 : 0.45);
       auctioneer(); if (ph !== 'LOBBY') { backdrop('yard', true); if (['END', 'TUTORIAL', 'CAUTION'].includes(ph)) { g.fillStyle = 'rgba(6,10,16,.45)'; g.fillRect(-120, ROOF - 4, W0 + 240, H); } if (stk) { g.fillStyle = `rgba(6,10,16,${stk * 0.42})`; g.fillRect(-120, ROOF - 4, W0 + 240, H); } }
-      sidRoof(); ghostRoof(); puff(g, W0 * 0.752, ROOF + 6, seg(ago('slam'), 0.45, 1), 1.2 * U);
-    } else if (kind === 'inside') dimAll(0.28); else dimAll(0.18);
+      sidRoof(); ghostRoof(); puff(g, W0 * SX(), ROOF + 6, seg(ago('slam'), 0.45, 1), 1.2 * U);
+    } else if (kind === 'inside') dimAll(0.12); else dimAll(kind === 'end' ? 0.5 : kind === 'repo' ? 0.15 : 0.12);
     if (kind === 'inside') doorRoll();
     if (kind === 'lane' && ph === 'BACKROOM') { const k = { invite: 'sid-coat', bid: 'sid-cash', none: 'sid-shock', won: 'sid-point' }[S.step] || 'sid-coat'; const talk = sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0; if (['invite', 'bid', 'none', 'won'].includes(S.step)) pic(g, k, W0 * (S.step === 'invite' ? 0.5 : 0.8), G.by - 40 - talk - (1 - back(seg(ago('phase'), 0, 0.4))) * -500, 560 * U, { r: Math.sin(T * 1.5) * 0.012 }); }
     if (kind === 'lane' && ph === 'FINALE') { pic(g, 'crew-stand', W0 * 0.14, H + 30, 640, { r: Math.sin(T * 1.2) * 0.006 }); pic(g, S.x.settled ? 'sid-sack' : 'sid-point', W0 * 0.88, H + 30 - (sidSay() ? Math.abs(Math.sin(T * 11)) * 10 : 0), 700, { f: !S.x.settled }); }
@@ -280,15 +302,22 @@ window.BCStage = (() => {
     }
     if (ph === 'END') { const a = ago('phase'); if (a < 14) rain('e', W0 / 2 + Math.sin(a * 0.7) * 300, a, 14); }
     g.restore();
+    if (S.phase === 'BET' && S.locker?.caught && ago('phase') < 2.6) { const a = ago('phase'); const m = I['bc-caught2']; if (m?.ok) { const z = Math.max(W0 / m.width, H / m.height) * (1.02 + 0.05 * a); g.save(); g.globalAlpha = 1 - ei(seg(a, 2.35, 2.6)); g.translate(W0 / 2 + shk(T, T - a, 0.6, 18), H / 2); g.rotate(-0.01); g.drawImage(m, (-m.width * z) / 2, (-m.height * z) / 2, m.width * z, m.height * z); g.restore(); } }
     if (yard()) { priceTag(); signs(); }
   }
 
   // ---------------------------------------------------------------- the card cartoons: three seconds each, over everything
-  const queue = []; let cur = null; let seenToon = 0; const FULL = { steal: 1, tax: 1, swap: 1, appraise: 1, curse: 1, lock: 1 }; const TL = 2.95;
+  const queue = []; let cur = null; let seenToon = 0; const FULL = { plant: 1, steal: 1, tax: 1, swap: 1, appraise: 1, curse: 1, lock: 1 }; const TL = 2.95;
   const snd = (at, name, o) => { const k = `${cur.id}|${at}|${name}`; if (cur.t >= at && !cur.said[k]) { cur.said[k] = 1; AV.fx(name, { gap: 30, ...o }); } };
   function person(p, x, y, h, o = {}) { if (!p) return; const f = faceS(p, h, o.dark); if (f) stamp(tg, f, x, y, { ay: 1, r: o.r || 0, sx: o.f ? -(o.sx || 1) : o.sx || 1, sy: o.sy || 1 }); if (o.name !== false) stamp(tg, plate(p.name.toUpperCase(), 40, p.color, INK, { max: 330 }), x, y + 22, { r: -0.02 }); }
   const polaroid = (img, w = 250) => { const m = img ? load(`it:${img}`, img) : null; return sprite(`po|${img}|${m?.ok ? 1 : 0}|${w}`, w + 20, w * 1.2 + 20, (x) => { x.translate(10, 10); x.fillStyle = INK; x.fillRect(-5, -5, w + 10, w * 1.2 + 10); x.fillStyle = CR; x.fillRect(0, 0, w, w * 1.2); const q = w * 0.9; if (m?.ok) x.drawImage(m, w * 0.05, w * 0.05, q, q); else { x.fillStyle = '#2a3441'; x.fillRect(w * 0.05, w * 0.05, q, q); text(x, '?', w / 2, w / 2, w * 0.5, CR); } }); };
   const TOON = {
+    plant(t, s, a, b, y) {
+      // you all saw it... and it was never there
+      snd(0.05, 'pk-pop'); snd(1.0, 'whoosh'); snd(1.3, 'laugh', { vol: 0.5 }); const X = 900; const gone = eo(seg(t, 1.05, 1.55)); person(a, 330, y - (t > 1.3 ? Math.abs(Math.sin(t * 8)) * 34 : 0), 400);
+      stamp(tg, polaroid(s.img, 300), X + gone * 1300, y - 205, { r: -0.04 + gone * 0.5, s: back(seg(t, 0, 0.25)) }); if (t < 1.05) text(tg, 'YOU SAW THIS', X, y - 10, 58, CR, { r: -0.03 }); const hx = t < 0.7 ? 2300 : t < 1.05 ? mix(2300, X + 330, eo(seg(t, 0.7, 1.05))) : X + 330 + gone * 1300; pic(tg, 'hand-watch', hx, y - 20, 380, { r: 0.05 }); if (t > 1.1) puff(tg, X, y - 40, seg(t, 1.1, 1.7), 1.1);
+      return t > 1.2 ? ['PLANTED!', `${a?.name || ''} PUT THE ${(s.item || '').toUpperCase()} THERE`, 1.2] : null;
+    },
     steal(t, s, a, b, y) {
       snd(0, 'whoosh'); snd(0.55, 'mn-chains', { vol: 0.5 }); snd(1.0, 'pk-boing'); snd(2.0, 'laugh', { vol: 0.5 }); const L = 470; const Rr = 1450; const lx = t < 0.95 ? Rr - 230 : mix(Rr - 230, L + 330, eo(seg(t, 0.95, 2.0)) * 0.98) + (t < 2 ? Math.sin(t * 34) * 5 : 0);
       const scared = t > 0.9; person(b, Rr + (scared ? Math.sin(t * 50) * 5 : 0), y, 400, { r: scared ? 0.08 : 0 }); person(a, L - 170, y - (t > 2 ? Math.abs(Math.sin(t * 8)) * 34 : 0), 400);
@@ -323,7 +352,7 @@ window.BCStage = (() => {
       return t > hit ? ['BLOCKED!', `${a?.name || ''} HAD A LOCK`, hit] : null;
     },
   };
-  const KCOL = { steal: 'yellow', tax: 'red', swap: 'red', appraise: 'red', curse: 'red', lock: 'lock' };
+  const KCOL = { plant: 'blue', steal: 'yellow', tax: 'red', swap: 'red', appraise: 'red', curse: 'red', lock: 'lock' };
   function toons() {
     if (!cur && queue.length) { cur = { ...queue.shift(), at: T, said: {} }; tcv.style.display = 'block'; }
     if (!cur) { if (tcv.style.display !== 'none') { tcv.style.display = 'none'; tg.setTransform(1, 0, 0, 1, 0, 0); tg.clearRect(0, 0, tcv.width, tcv.height); } return; }
@@ -368,7 +397,7 @@ window.BCStage = (() => {
   }
   function init(o) {
     if (running) return; running = true; cv = o.canvas; tcv = o.toon; g = cv.getContext('2d'); tg = tcv.getContext('2d'); tcv.style.display = 'none'; hostSay = o.hostSay || hostSay; sidSay = o.sidSay || sidSay;
-    Object.entries({ 'bc-yard': 1, 'bc-locker': 1, 'bc-lane': 1, 'bc-door': 1 }).forEach(([k]) => load(k, W.img(k) || `/assets/img/${k}.webp`)); NEED.forEach((k) => load(k)); setTimeout(() => LATER.forEach((k) => load(k)), 1500);
+    Object.entries({ 'bc-yard2': 1, 'bc-unit': 1, 'bc-backroom': 1, 'bc-door': 1, 'bc-repo2': 1, 'bc-caught2': 1  }).forEach(([k]) => load(k, W.img(k) || `/assets/img/${k}.webp`)); NEED.forEach((k) => load(k)); setTimeout(() => LATER.forEach((k) => load(k)), 1500);
     size(); addEventListener('resize', () => { size(); SP.clear(); }); document.fonts?.ready?.then(() => SP.clear()); [["20px 'Ultra'"], ["800 20px 'Barlow Semi Condensed'"]].forEach(([f]) => document.fonts?.load?.(f).then(() => SP.clear()).catch(() => {})); loop();
   }
   return { init, state, auc: (a) => setA(a, false), E, busy: () => !!cur || queue.length > 0, play: (t) => queue.push(t) };

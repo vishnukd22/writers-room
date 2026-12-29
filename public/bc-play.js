@@ -79,8 +79,8 @@
   const cardPic = (k) => `<img class="art" src="${W.img(`bc-pc-${k}`) || `/assets/img/bc-pc-${k}.webp`}" alt="${CARD[k][0]}">`;
   const cardBtn = (c, extra = '') => `<button class="pcard c-${CARD[c.k][1]} ${c.usable ? 'live' : ''}" data-a="card" data-k="${c.k}" ${c.usable ? '' : 'disabled'}>${cardPic(c.k)}${c.usable ? `<small>${CARD[c.k][2]}</small><u>Tap to use</u>` : ''}${extra}</button>`;
   const usable = (keys) => (me().hand || []).filter((c) => keys.includes(c.k) && c.usable);
-  // the whole hand: the cards you can use now light up and shake, the others go grey
-  const cardsRow = (keys, col, extra = {}) => { const h = me().hand || []; if (!h.length) return ''; const on = h.filter((c) => c.usable); const cs = [...on, ...h.filter((c) => !c.usable)]; return `${on.length ? `<div class="cnow c-${col}">${col === 'red' ? 'Red' : col === 'blue' ? 'Blue' : 'Yellow'} cards now!</div>` : ''}<div class="cardsrow n${cs.length} ${on.length ? '' : 'idle'}">${cs.map((c) => cardBtn(c, c.usable ? extra[c.k] : '')).join('')}</div>`; };
+  // only the cards that work right now. The rest of your hand is one tap away, at the top
+  const cardsRow = (keys, col, extra = {}) => { const on = (me().hand || []).filter((c) => c.usable); if (!on.length) return ''; return `<div class="cnow c-${col}">${col === 'red' ? 'Red' : col === 'blue' ? 'Blue' : 'Yellow'} cards now!</div><div class="cardsrow n${on.length}">${on.map((c) => cardBtn(c, extra[c.k] || '')).join('')}</div>`; };
   // Sid's pawn shop: buy back what he took
   const shop = () => { const l = S.x.shop || []; return `<div id="shop">${l.length ? `<div class="shop">${art('sid-coat')}<div><b>Sid's shop</b>${l.map((t) => `<button class="btn shopb" data-a="buyback" data-k="${t.k}" ${t.can ? '' : 'disabled'}>${art(THING[t.k][1])}<span>Get your ${THING[t.k][0]} back<small>${THING[t.k][2]}</small></span><i>${num(t.buy)}</i></button>`).join('')}</div></div>` : ''}</div>`; };
   // side bets: choose an amount, then Boom or Bust
@@ -127,8 +127,8 @@
     const frozenMs = (a.frozen && a.frozen[m.id]) ? Math.max(0, a.frozen[m.id] - (performance.now() - aucAt)) : 0;
     const status = a.done ? (mine ? '<div class="status win">SOLD to you!</div>' : '<div class="status">SOLD</div>')
       : mine ? `<div class="status win">${a.team ? 'Your team is winning!' : 'You are winning!'}</div>`
-      : a.leader === 'phantom' ? '<div class="status">A mystery bidder leads</div>'
-      : a.leader ? `<div class="status" style="--c:${P_(a.leader)?.color}">${name(a.leader)} leads</div>` : '<div class="status">No bids yet</div>';
+      : a.leader === 'phantom' ? '<div class="status">A ghost is winning</div>'
+      : a.leader ? `<div class="status" style="--c:${P_(a.leader)?.color}">${name(a.leader)} is winning</div>` : '<div class="status none">No bids yet</div>';
     const call = a.done ? '' : a.calls === 2 ? '<em class="call c2">Going twice!</em>' : a.calls === 1 ? '<em class="call c1">Going once</em>' : '';
     const out = !a.done && a.inn && !a.inn.includes(m.id);
     const btns = (a.inc || S.rules.inc || [500, 1000, 5000]).map((inc, i) => {
